@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Collection & Delivery Tracker — Pro v13</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Firebase Compat SDKs for direct single-file browser hosting -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen pb-24">
+
+  <!-- PASSWORD LOCK SCREEN OVERLAY -->
+  <div id="lockScreen" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold text-lg">🔒</div>
+        <div>
+          <h2 class="text-base font-bold text-white">Protected Tracker</h2>
+          <p id="lockRoleLabel" class="text-xs text-slate-400">Enter password to unlock</p>
+        </div>
+      </div>
+      <input id="lockPassInput" type="password" placeholder="Enter Password..."
+        class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 mb-3"
+        onkeydown="if(event.key==='Enter') unlockApp()" />
+      <p id="lockError" class="hidden text-xs text-rose-400 mb-3">Wrong password. Try again.</p>
+      <button onclick="unlockApp()"
+        class="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold py-2.5 rounded-xl text-sm transition">
+        Unlock Access
+      </button>
+    </div>
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3.5 py-2.5">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 id="headerTitle" class="text-sm font-bold text-white truncate">Collection Tracker</h1>
+          <span id="roleBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-semibold uppercase">Admin</span>
+        </div>
+        <div class="flex items-center gap-2 mt-0.5">
+          <span id="syncBadge" class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Connecting
+          </span>
+          <span id="statusText" class="text-[11px] text-slate-400 truncate">Build 13 • Date & Reminder Sync</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="exportToExcel()" title="Export Excel"
+          class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold">
+          Excel
+        </button>
+        <button id="btnShareMenu" onclick="openShareModal()"
+          class="px-2.5 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/30 text-xs font-semibold">
+          Share
+        </button>
+        <button id="btnSettings" onclick="openSettingsModal()"
+          class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-sm">
+          ⚙️
+        </button>
+      </div>
+    </div>
+
+    <!-- ROOM & DATE SWITCHER BAR -->
+    <div class="max-w-3xl mx-auto mt-2.5 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
+      <!-- Admin Room Dropdown (shown in Admin mode, read-only chip for Partner/Viewer) -->
+      <div id="adminRoomBar" class="flex items-center gap-1.5 flex-1 min-w-[165px]">
+        <select id="roomDropdown" onchange="switchRoomFromDropdown(this.value)"
+          class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-amber-300 focus:outline-none focus:border-amber-500">
+        </select>
+        <button id="btnNewRoom" onclick="createNewDateRoom()" title="Start New Date Sheet"
+          class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold whitespace-nowrap">
+          + New
+        </button>
+      </div>
+
+      <!-- Date Filter / Sheet Date Picker -->
+      <div class="flex items-center gap-1.5">
+        <input id="sheetDatePicker" type="date" onchange="changeSheetDate(this.value)"
+          class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
+        <button onclick="fetchBySelectedDate()" title="Fetch Sheet by Date"
+          class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200">
+          Fetch
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-3.5 pt-3 space-y-3">
+
+    <!-- ONLINE UNCONFIRMED REMINDER BANNER -->
+    <div id="onlineReminderBanner" class="hidden bg-amber-950/60 border border-amber-500/40 rounded-xl p-3 flex items-center justify-between gap-2">
+      <div class="flex items-start gap-2.5">
+        <span class="text-lg leading-none mt-0.5">🔔</span>
+        <div>
+          <p class="text-xs font-bold text-amber-300">
+            Online Verification Reminder (<span id="unconfirmedOnlineCount">0</span> Pending Call/Check)
+          </p>
+          <p class="text-[11px] text-amber-200/80 mt-0.5">
+            Customers marked "Online" but not yet confirmed via call/bank receipt.
+          </p>
+        </div>
+      </div>
+      <button onclick="setFilter('online_unconfirmed')"
+        class="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">
+        Review
+      </button>
+    </div>
+
+    <!-- KPI SUMMARY GRID -->
+    <section class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Total List</div>
+        <div id="kpiTotal" class="text-base font-bold text-white mt-0.5">0</div>
+        <div id="kpiCount" class="text-[10px] text-slate-400">0 entries</div>
+      </div>
+      <div class="bg-slate-900 border border-emerald-500/20 rounded-xl p-2.5">
+        <div class="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">Cash Collected</div>
+        <div id="kpiCash" class="text-base font-bold text-emerald-300 mt-0.5">0</div>
+        <div id="kpiCashCount" class="text-[10px] text-slate-400">0 done</div>
+      </div>
+      <div class="bg-slate-900 border border-sky-500/20 rounded-xl p-2.5">
+        <div class="text-[10px] uppercase tracking-wider text-sky-400 font-semibold">Online Confirmed</div>
+        <div id="kpiOnlineOk" class="text-base font-bold text-sky-300 mt-0.5">0</div>
+        <div id="kpiOnlineOkCount" class="text-[10px] text-slate-400">0 verified</div>
+      </div>
+      <div class="bg-slate-900 border border-amber-500/30 rounded-xl p-2.5">
+        <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold">Online Unconfirmed</div>
+        <div id="kpiOnlineWait" class="text-base font-bold text-amber-300 mt-0.5">0</div>
+        <div id="kpiOnlineWaitCount" class="text-[10px] text-amber-400/80">Call reminder</div>
+      </div>
+      <div class="col-span-2 sm:col-span-1 bg-slate-900 border border-rose-500/20 rounded-xl p-2.5">
+        <div class="text-[10px] uppercase tracking-wider text-rose-400 font-semibold">Pending / Short</div>
+        <div id="kpiPending" class="text-base font-bold text-rose-300 mt-0.5">0</div>
+        <div id="kpiShort" class="text-[10px] text-slate-400">Short: 0</div>
+      </div>
+    </section>
+
+    <!-- SEARCH & FILTER CHIPS -->
+    <section class="space-y-2">
+      <div class="flex items-center gap-2">
+        <input id="searchInput" type="text" oninput="renderAll()" placeholder="Search customer, area, or date..."
+          class="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+        <select id="areaFilter" onchange="renderAll()"
+          class="bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none">
+          <option value="ALL">All Areas</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <button data-filter="all" onclick="setFilter('all')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600 text-white">All</button>
+        <button data-filter="pending" onclick="setFilter('pending')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800">Pending</button>
+        <button data-filter="online_unconfirmed" onclick="setFilter('online_unconfirmed')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-amber-300 border border-amber-500/30">🔔 Online Check</button>
+        <button data-filter="collected" onclick="setFilter('collected')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-emerald-300 border border-slate-800">Done</button>
+        <button data-filter="partial" onclick="setFilter('partial')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-rose-300 border border-slate-800">Short/Partial</button>
+      </div>
+    </section>
+
+    <!-- ACTION BAR (HIDDEN IN VIEW-ONLY MODE) -->
+    <section id="editorActionBar" class="grid grid-cols-4 gap-2">
+      <button onclick="openBulkModal()"
+        class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl py-2 px-2 text-xs font-semibold text-emerald-300">
+        + List / Backup
+      </button>
+      <button onclick="openScanModal()"
+        class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl py-2 px-2 text-xs font-semibold text-indigo-300">
+        📷 Scan OCR
+      </button>
+      <button onclick="openEntryModal()"
+        class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl py-2 px-2 text-xs font-semibold text-sky-300">
+        + Single
+      </button>
+      <button onclick="copyJsonBackup()"
+        class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl py-2 px-2 text-xs font-semibold text-amber-300">
+        📋 Backup
+      </button>
+    </section>
+
+    <!-- CUSTOMER CARDS LIST -->
+    <section id="cardsContainer" class="space-y-2"></section>
+
+    <!-- DIAGNOSTICS COLLAPSIBLE -->
+    <details class="bg-slate-900/60 border border-slate-800 rounded-xl p-2.5 text-[11px] text-slate-400">
+      <summary class="cursor-pointer font-semibold text-slate-300">Sync & Debug Logs</summary>
+      <pre id="diagLogs" class="mt-2 whitespace-pre-wrap text-[10px] text-slate-400 max-h-40 overflow-y-auto"></pre>
+    </details>
+  </main>
+
+  <!-- MODAL: ADD / EDIT SINGLE ENTRY -->
+  <div id="entryModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 id="entryModalTitle" class="text-sm font-bold text-white">Add Customer Entry</h3>
+        <button onclick="closeModal('entryModal')" class="text-slate-400 text-lg px-2">✕</button>
+      </div>
+      <input type="hidden" id="editEntryId" />
+      <div class="grid grid-cols-2 gap-2">
+        <div class="col-span-2">
+          <label class="text-[11px] text-slate-400">Customer Name</label>
+          <input id="inpName" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mt-1" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">Area / Block</label>
+          <input id="inpArea" type="text" placeholder="11-F" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mt-1" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">Amount (PKR)</label>
+          <input id="inpAmount" type="number" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mt-1" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">Status</label>
+          <select id="inpStatus" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mt-1">
+            <option value="pending">Pending</option>
+            <option value="collected">Collected (Done)</option>
+            <option value="partial">Partial / Short</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">Payment Mode</label>
+          <select id="inpMode" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mt-1">
+            <option value="cash">Cash</option>
+            <option value="online">Online</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">Status Date (Cash/Online)</label>
+          <input id="inpStatusDate" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mt-1" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">Short / Balance Amount</label>
+          <input id="inpShort" type="number" value="0" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mt-1" />
+        </div>
+        <div class="col-span-2 flex items-center gap-2 pt-1">
+          <input id="inpOnlineConfirmed" type="checkbox" class="w-4 h-4 accent-emerald-500" />
+          <label for="inpOnlineConfirmed" class="text-xs text-slate-300">Online Payment Confirmed (Call/Screenshot Verified)</label>
+        </div>
+        <div class="col-span-2">
+          <label class="text-[11px] text-slate-400">Comment / Note</label>
+          <input id="inpComment" type="text" placeholder="Optional note..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mt-1" />
+        </div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="saveSingleEntry()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2 rounded-xl text-xs">Save Entry</button>
+        <button onclick="closeModal('entryModal')" class="px-4 bg-slate-800 text-slate-300 py-2 rounded-xl text-xs">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BULK LIST / JSON BACKUP MERGE -->
+  <div id="bulkModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Load List or Restore/Merge Backup</h3>
+        <button onclick="closeModal('bulkModal')" class="text-slate-400 text-lg px-2">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-slate-400">Sheet Date</label>
+          <input id="bulkSheetDate" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white mt-1" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">Room / Sheet Title</label>
+          <input id="bulkWeekTitle" type="text" placeholder="e.g. Dec 06 Collection" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white mt-1" />
+        </div>
+      </div>
+      <p class="text-[11px] text-slate-400">
+        Paste text lines (<code>Name | Area | Amount</code>) OR paste JSON Backup. Duplicate entries merge safely without losing existing progress.
+      </p>
+      <textarea id="bulkTextarea" rows="6" placeholder="Saira Iqbal | 11-F | 900&#10;Saleha Arif | 11-F | 4450&#10;OR paste JSON backup..."
+        class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"></textarea>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="processBulkInput('merge')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2 rounded-xl text-xs">
+          Merge / Add to Current
+        </button>
+        <button onclick="processBulkInput('new_sheet')" class="bg-amber-600 hover:bg-amber-500 text-white font-semibold py-2 rounded-xl text-xs">
+          Start New Date Sheet
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GEMINI OCR SCAN -->
+  <div id="scanModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Scan Notepad List (Gemini OCR)</h3>
+        <button onclick="closeModal('scanModal')" class="text-slate-400 text-lg px-2">✕</button>
+      </div>
+      <input id="ocrFileInput" type="file" accept="image/*"
+        class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white file:font-semibold" />
+      <p id="ocrStatus" class="text-[11px] text-slate-400">Upload a clear photo of your handwritten/printed customer list.</p>
+      <button onclick="runGeminiOcr()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-xl text-xs">
+        Extract Entries & Merge
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: SHARE LINKS (PARTNER EDIT vs VIEW-ONLY vs ADMIN) -->
+  <div id="shareModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Share Room Links (<span id="shareRoomLabel"></span>)</h3>
+        <button onclick="closeModal('shareModal')" class="text-slate-400 text-lg px-2">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-400">
+        Har link mein Firebase config aur active Room Code embedded hai. Password protection automatically apply hogi agar configured hai.
+      </p>
+      <div class="space-y-2">
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-emerald-400">1. Partner Link (Can Update Status)</span>
+            <button onclick="copyRoleLink('partner')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Copy Link</button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Partner entries update kar sakta hai, lekin admin room dropdown ya settings change nahi kar sakta.</p>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-sky-400">2. View-Only Link (Just Visible)</span>
+            <button onclick="copyRoleLink('viewer')" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-semibold">Copy Link</button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Sirf dekhne aur Excel export ke liye—koi edit, delete, ya add nahi ho sakta.</p>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-400">3. Admin Link (Full Control + All Rooms)</span>
+            <button onclick="copyRoleLink('admin')" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-xs font-semibold">Copy Link</button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Aapke apne phone/browser ke liye jis mein saare rooms ka dropdown aata hai.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS (FIREBASE, ROOMS, PASSWORDS, GEMINI KEY) -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3 overflow-y-auto">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 my-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Tracker & Security Settings</h3>
+        <button onclick="closeModal('settingsModal')" class="text-slate-400 text-lg px-2">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-slate-400">Active Room Code</label>
+          <input id="cfgRoomCode" type="text" placeholder="WK-4990"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-bold uppercase mt-1" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">Sheet Date</label>
+          <input id="cfgSheetDate" type="date"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white mt-1" />
+        </div>
+      </div>
+
+      <!-- Configurable Passwords -->
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-2">
+        <div class="text-[11px] font-bold text-slate-300">Configurable Access Passwords (Leave blank for no lock)</div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[10px] text-slate-400">Admin / Partner Password</label>
+            <input id="cfgAppPass" type="text" placeholder="e.g. 7860"
+              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white mt-0.5" />
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400">View-Only Link Password</label>
+            <input id="cfgViewPass" type="text" placeholder="e.g. 1122"
+              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white mt-0.5" />
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-[11px] text-slate-400">Firebase Config JSON</label>
+        <textarea id="cfgFirebaseText" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'
+          class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-[11px] font-mono text-slate-200 mt-1"></textarea>
+      </div>
+
+      <div>
+        <label class="text-[11px] text-slate-400">Gemini API Key (For Photo Scan OCR)</label>
+        <input id="cfgGeminiKey" type="password" placeholder="AIzaSy..."
+          class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white mt-1" />
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="saveSettings()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2 rounded-xl text-xs">
+          Save & Connect Live
+        </button>
+        <button onclick="closeModal('settingsModal')" class="px-4 bg-slate-800 text-slate-300 py-2 rounded-xl text-xs">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const STORAGE_KEY = "tracker_v13_state";
+  const CFG_KEY = "tracker_v13_config";
+  const DEFAULT_ROOM = "WK-4990";
+
+  const todayISO = () => new Date().toISOString().slice(0, 10);
+
+  let state = {
+    roomCode: DEFAULT_ROOM,
+    weekTitle: "Weekly Collection",
+    sheetDate: todayISO(),
+    updatedAt: 0,
+    items: []
+  };
+
+  let config = {
+    firebaseConfigText: "",
+    geminiApiKey: "",
+    appPassword: "",
+    viewPassword: ""
+  };
+
+  let currentRole = "admin"; // "admin" | "partner" | "viewer"
+  let currentFilter = "all";
+  let db = null;
+  let unsubscribeDoc = null;
+  let allRoomsIndex = []; // [{roomCode, weekTitle, sheetDate, count, total}]
+
+  function logDiag(tag, msg) {
+    const el = document.getElementById("diagLogs");
+    if (!el) return;
+    const t = new Date().toLocaleTimeString();
+    el.textContent = `[${t}] ${tag}: ${typeof msg === "object" ? JSON.stringify(msg) : msg}\n` + el.textContent;
+  }
+
+  function encodePayload(obj) {
+    return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+  }
+
+  function decodePayload(str) {
+    return JSON.parse(decodeURIComponent(escape(atob(str))));
+  }
+
+  function loadLocal() {
+    try {
+      const savedCfg = localStorage.getItem(CFG_KEY);
+      if (savedCfg) config = { ...config, ...JSON.parse(savedCfg) };
+      const savedState = localStorage.getItem(STORAGE_KEY);
+      if (savedState) state = { ...state, ...JSON.parse(savedState) };
+    } catch (e) {
+      logDiag("loadLocal.err", e.message);
+    }
+
+    // Parse URL parameters (?room=WK-4990&role=viewer&cfg=...)
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("role")) currentRole = params.get("role");
+    if (params.get("room")) state.roomCode = params.get("room").toUpperCase();
+    if (params.get("date")) state.sheetDate = params.get("date");
+
+    if (params.get("cfg")) {
+      try {
+        const sharedCfg = decodePayload(params.get("cfg"));
+        if (sharedCfg.f) config.firebaseConfigText = sharedCfg.f;
+        if (sharedCfg.g) config.geminiApiKey = sharedCfg.g;
+        if (sharedCfg.ap !== undefined) config.appPassword = sharedCfg.ap;
+        if (sharedCfg.vp !== undefined) config.viewPassword = sharedCfg.vp;
+        localStorage.setItem(CFG_KEY, JSON.stringify(config));
+      } catch (e) {
+        logDiag("urlCfg.err", e.message);
+      }
+    }
+
+    if (!state.roomCode) state.roomCode = DEFAULT_ROOM;
+    if (!state.sheetDate) state.sheetDate = todayISO();
+  }
+
+  function applyRoleUI() {
+    const roleBadge = document.getElementById("roleBadge");
+    const adminRoomBar = document.getElementById("adminRoomBar");
+    const editorActionBar = document.getElementById("editorActionBar");
+    const btnSettings = document.getElementById("btnSettings");
+    const btnShareMenu = document.getElementById("btnShareMenu");
+
+    roleBadge.textContent = currentRole.toUpperCase();
+
+    if (currentRole === "viewer") {
+      roleBadge.className = "text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 font-semibold uppercase";
+      editorActionBar.classList.add("hidden");
+      btnSettings.classList.add("hidden");
+      btnShareMenu.classList.add("hidden");
+      adminRoomBar.innerHTML = `<span class="text-xs font-bold text-amber-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg">Room: ${state.roomCode}</span>`;
+    } else if (currentRole === "partner") {
+      roleBadge.className = "text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-semibold uppercase";
+      btnSettings.classList.add("hidden");
+      btnShareMenu.classList.add("hidden");
+      adminRoomBar.innerHTML = `<span class="text-xs font-bold text-amber-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg">Room: ${state.roomCode}</span>`;
+    } else {
+      roleBadge.className = "text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-semibold uppercase";
+    }
+  }
+
+  function checkPasswordLock() {
+    const requiredPass = currentRole === "viewer"
+      ? (config.viewPassword || config.appPassword)
+      : config.appPassword;
+
+    if (!requiredPass) return;
+    const sessionKey = `unlocked_${state.roomCode}_${currentRole}_${requiredPass}`;
+    if (sessionStorage.getItem(sessionKey) === "1") return;
+
+    document.getElementById("lockRoleLabel").textContent =
+      currentRole === "viewer" ? "View-Only Link — Enter Password" : "Protected Room — Enter Password";
+    document.getElementById("lockScreen").classList.remove("hidden");
+  }
+
+  function unlockApp() {
+    const requiredPass = currentRole === "viewer"
+      ? (config.viewPassword || config.appPassword)
+      : config.appPassword;
+    const entered = document.getElementById("lockPassInput").value.trim();
+    if (entered === requiredPass) {
+      const sessionKey = `unlocked_${state.roomCode}_${currentRole}_${requiredPass}`;
+      sessionStorage.setItem(sessionKey, "1");
+      document.getElementById("lockScreen").classList.add("hidden");
+      document.getElementById("lockError").classList.add("hidden");
+    } else {
+      document.getElementById("lockError").classList.remove("hidden");
+    }
+  }
+
+  function parseFirebaseConfig(raw) {
+    if (!raw || !raw.trim()) return null;
+    try {
+      return JSON.parse(raw);
+    } catch (_) {
+      const fixed = raw
+        .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+        .replace(/'/g, '"');
+      return JSON.parse(fixed);
+    }
+  }
+
+  function initFirebase() {
+    const badge = document.getElementById("syncBadge");
+    const statusText = document.getElementById("statusText");
+    const fbObj = parseFirebaseConfig(config.firebaseConfigText);
+
+    if (!fbObj || !fbObj.apiKey || !fbObj.projectId) {
+      badge.className = "inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30 font-medium";
+      badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>Offline';
+      statusText.textContent = "Tap ⚙️ to add Firebase Config";
+      return;
+    }
+
+    try {
+      const appName = `syncApp_${fbObj.projectId}_${fbObj.apiKey.slice(-6)}`;
+      let app = firebase.apps.find(a => a.name === appName);
+      if (!app) app = firebase.initializeApp(fbObj, appName);
+      db = app.firestore();
+
+      if (unsubscribeDoc) unsubscribeDoc();
+      logDiag("firestore.subscribe", `Listening to collectionRooms/${state.roomCode}`);
+
+      unsubscribeDoc = db.collection("collectionRooms").doc(state.roomCode).onSnapshot(
+        doc => {
+          badge.className = "inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-medium";
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>Live Sync';
+          statusText.textContent = `${state.roomCode} • ${state.sheetDate}`;
+
+          if (doc.exists) {
+            const remote = doc.data();
+            if (remote && Array.isArray(remote.items)) {
+              if ((remote.updatedAt || 0) >= (state.updatedAt || 0)) {
+                state.items = remote.items;
+                state.weekTitle = remote.weekTitle || state.weekTitle;
+                state.sheetDate = remote.sheetDate || state.sheetDate;
+                state.updatedAt = remote.updatedAt || Date.now();
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                renderAll();
+              }
+            }
+          } else if (state.items.length > 0 && currentRole !== "viewer") {
+            pushToCloud();
+          }
+          if (currentRole === "admin") loadAllRoomsDropdown();
+        },
+        err => {
+          logDiag("firestore.err", err.message);
+          badge.className = "inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30 font-medium";
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>Sync Error';
+          statusText.textContent = err.message;
+        }
+      );
+    } catch (e) {
+      logDiag("initFirebase.err", e.message);
+    }
+  }
+
+  function pushToCloud() {
+    if (currentRole === "viewer") return;
+    state.updatedAt = Date.now();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (!db) return;
+
+    db.collection("collectionRooms").doc(state.roomCode).set({
+      roomCode: state.roomCode,
+      weekTitle: state.weekTitle || "Collection Sheet",
+      sheetDate: state.sheetDate || todayISO(),
+      updatedAt: state.updatedAt,
+      items: state.items
+    }, { merge: true }).then(() => {
+      logDiag("firestore.push", `Saved ${state.items.length} items to ${state.roomCode}`);
+      if (currentRole === "admin") loadAllRoomsDropdown();
+    }).catch(e => logDiag("firestore.pushErr", e.message));
+  }
+
+  async function loadAllRoomsDropdown() {
+    if (!db || currentRole !== "admin") return;
+    try {
+      const snap = await db.collection("collectionRooms").get();
+      allRoomsIndex = [];
+      snap.forEach(d => {
+        const data = d.data() || {};
+        const items = Array.isArray(data.items) ? data.items : [];
+        const total = items.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        allRoomsIndex.push({
+          roomCode: d.id,
+          weekTitle: data.weekTitle || d.id,
+          sheetDate: data.sheetDate || "",
+          count: items.length,
+          total
+        });
+      });
+      allRoomsIndex.sort((a, b) => (b.sheetDate || "").localeCompare(a.sheetDate || ""));
+      renderRoomDropdown();
+    } catch (e) {
+      logDiag("roomsList.err", e.message);
+    }
+  }
+
+  function renderRoomDropdown() {
+    const sel = document.getElementById("roomDropdown");
+    if (!sel) return;
+    const existsInList = allRoomsIndex.some(r => r.roomCode === state.roomCode);
+    const list = existsInList ? allRoomsIndex : [
+      { roomCode: state.roomCode, weekTitle: state.weekTitle, sheetDate: state.sheetDate, count: state.items.length, total: 0 },
+      ...allRoomsIndex
+    ];
+
+    sel.innerHTML = list.map(r => {
+      const dLabel = r.sheetDate ? `[${r.sheetDate}] ` : "";
+      return `<option value="${r.roomCode}" ${r.roomCode === state.roomCode ? "selected" : ""}>
+        ${dLabel}${r.roomCode} (${r.count})
+      </option>`;
+    }).join("");
+  }
+
+  function switchRoomFromDropdown(newRoom) {
+    if (!newRoom || newRoom === state.roomCode) return;
+    state.roomCode = newRoom;
+    state.items = [];
+    state.updatedAt = 0;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    initFirebase();
+    renderAll();
+  }
+
+  function createNewDateRoom() {
+    const d = document.getElementById("sheetDatePicker").value || todayISO();
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    const suggested = `WK-${rand}`;
+    const code = prompt(`New Room Code for date ${d}:`, suggested);
+    if (!code) return;
+
+    state.roomCode = code.trim().toUpperCase();
+    state.sheetDate = d;
+    state.weekTitle = `Collection ${d}`;
+    state.items = [];
+    state.updatedAt = Date.now();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    initFirebase();
+    pushToCloud();
+    renderAll();
+  }
+
+  function changeSheetDate(val) {
+    if (!val) return;
+    state.sheetDate = val;
+    if (currentRole !== "viewer") pushToCloud();
+    renderAll();
+  }
+
+  function fetchBySelectedDate() {
+    const targetDate = document.getElementById("sheetDatePicker").value;
+    if (!targetDate) return;
+
+    if (currentRole === "admin" && allRoomsIndex.length > 0) {
+      const match = allRoomsIndex.find(r => r.sheetDate === targetDate);
+      if (match) {
+        switchRoomFromDropdown(match.roomCode);
+        return;
+      }
+    }
+    // Filter entries within current sheet by statusDate or sheetDate
+    state.sheetDate = targetDate;
+    renderAll();
+  }
+
+  function setFilter(f) {
+    currentFilter = f;
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      const active = btn.getAttribute("data-filter") === f;
+      btn.className = active
+        ? "filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600 text-white"
+        : "filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800";
+    });
+    renderAll();
+  }
+
+  function quickMarkCash(id) {
+    if (currentRole === "viewer") return;
+    const it = state.items.find(x => x.id === id);
+    if (!it) return;
+    it.status = "collected";
+    it.issueMode = "cash";
+    it.onlineConfirmed = false;
+    it.statusDate = todayISO();
+    it.shortAmount = 0;
+    pushToCloud();
+    renderAll();
+  }
+
+  function quickMarkOnlineClaimed(id) {
+    if (currentRole === "viewer") return;
+    const it = state.items.find(x => x.id === id);
+    if (!it) return;
+    it.status = "collected";
+    it.issueMode = "online";
+    it.onlineConfirmed = false; // Triggers reminder until confirmed via call!
+    it.statusDate = todayISO();
+    it.shortAmount = 0;
+    pushToCloud();
+    renderAll();
+  }
+
+  function quickConfirmOnline(id) {
+    if (currentRole === "viewer") return;
+    const it = state.items.find(x => x.id === id);
+    if (!it) return;
+    it.status = "collected";
+    it.issueMode = "online";
+    it.onlineConfirmed = true;
+    it.confirmedDate = todayISO();
+    pushToCloud();
+    renderAll();
+  }
+
+  function quickResetPending(id) {
+    if (currentRole === "viewer") return;
+    const it = state.items.find(x => x.id === id);
+    if (!it) return;
+    it.status = "pending";
+    it.onlineConfirmed = false;
+    it.statusDate = "";
+    it.confirmedDate = "";
+    pushToCloud();
+    renderAll();
+  }
+
+  function deleteEntry(id) {
+    if (currentRole === "viewer") return;
+    if (!confirm("Delete this customer entry?")) return;
+    state.items = state.items.filter(x => x.id !== id);
+    pushToCloud();
+    renderAll();
+  }
+
+  function renderAll() {
+    document.getElementById("headerTitle").textContent = `${state.weekTitle} (${state.roomCode})`;
+    document.getElementById("sheetDatePicker").value = state.sheetDate || todayISO();
+
+    // Update area dropdown
+    const areaSel = document.getElementById("areaFilter");
+    const prevArea = areaSel.value;
+    const areas = [...new Set(state.items.map(x => (x.area || "").trim()).filter(Boolean))].sort();
+    areaSel.innerHTML = `<option value="ALL">All Areas (${areas.length})</option>` +
+      areas.map(a => `<option value="${a}" ${a === prevArea ? "selected" : ""}>${a}</option>`).join("");
+
+    // Calculate KPIs
+    let totalAmt = 0, cashAmt = 0, cashCnt = 0;
+    let onlineOkAmt = 0, onlineOkCnt = 0;
+    let onlineWaitAmt = 0, onlineWaitCnt = 0;
+    let pendingAmt = 0, shortTotal = 0;
+
+    state.items.forEach(it => {
+      const amt = Number(it.amount) || 0;
+      const sh = Number(it.shortAmount) || 0;
+      totalAmt += amt;
+      shortTotal += sh;
+
+      if (it.status === "collected") {
+        if (it.issueMode === "online") {
+          if (it.onlineConfirmed) {
+            onlineOkAmt += amt;
+            onlineOkCnt++;
+          } else {
+            onlineWaitAmt += amt;
+            onlineWaitCnt++;
+          }
+        } else {
+          cashAmt += amt;
+          cashCnt++;
+        }
+      } else if (it.status === "partial") {
+        const paid = Math.max(0, amt - sh);
+        if (it.issueMode === "online" && !it.onlineConfirmed) onlineWaitAmt += paid;
+        else if (it.issueMode === "online") onlineOkAmt += paid;
+        else cashAmt += paid;
+        pendingAmt += sh;
+      } else {
+        pendingAmt += amt;
+      }
+    });
+
+    document.getElementById("kpiTotal").textContent = totalAmt.toLocaleString();
+    document.getElementById("kpiCount").textContent = `${state.items.length} entries`;
+    document.getElementById("kpiCash").textContent = cashAmt.toLocaleString();
+    document.getElementById("kpiCashCount").textContent = `${cashCnt} cash`;
+    document.getElementById("kpiOnlineOk").textContent = onlineOkAmt.toLocaleString();
+    document.getElementById("kpiOnlineOkCount").textContent = `${onlineOkCnt} verified`;
+    document.getElementById("kpiOnlineWait").textContent = onlineWaitAmt.toLocaleString();
+    document.getElementById("kpiOnlineWaitCount").textContent = `${onlineWaitCnt} unconfirmed`;
+    document.getElementById("kpiPending").textContent = pendingAmt.toLocaleString();
+    document.getElementById("kpiShort").textContent = `Short: ${shortTotal.toLocaleString()}`;
+
+    // Online Unconfirmed Reminder Banner
+    const banner = document.getElementById("onlineReminderBanner");
+    if (onlineWaitCnt > 0) {
+      banner.classList.remove("hidden");
+      document.getElementById("unconfirmedOnlineCount").textContent = onlineWaitCnt;
+    } else {
+      banner.classList.add("hidden");
+    }
+
+    // Filter list
+    const q = (document.getElementById("searchInput").value || "").toLowerCase().trim();
+    const areaVal = areaSel.value;
+
+    const filtered = state.items.filter(it => {
+      if (areaVal !== "ALL" && (it.area || "").trim() !== areaVal) return false;
+      if (q) {
+        const hay = `${it.name} ${it.area} ${it.statusDate || ""} ${it.comment || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (currentFilter === "pending") return it.status === "pending";
+      if (currentFilter === "online_unconfirmed") return it.status === "collected" && it.issueMode === "online" && !it.onlineConfirmed;
+      if (currentFilter === "collected") return it.status === "collected" && (it.issueMode !== "online" || it.onlineConfirmed);
+      if (currentFilter === "partial") return it.status === "partial" || (Number(it.shortAmount) || 0) > 0;
+      return true;
+    });
+
+    const container = document.getElementById("cardsContainer");
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+        No matching entries found for ${state.roomCode} (${state.sheetDate}).
+      </div>`;
+      return;
+    }
+
+    container.innerHTML = filtered.map((it, idx) => {
+      const isOnlineUnconfirmed = it.status === "collected" && it.issueMode === "online" && !it.onlineConfirmed;
+      const isOnlineVerified = it.status === "collected" && it.issueMode === "online" && it.onlineConfirmed;
+      const isCashDone = it.status === "collected" && it.issueMode !== "online";
+
+      let statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300">PENDING</span>`;
+      if (isCashDone) {
+        statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">CASH DONE ${it.statusDate ? "• " + it.statusDate : ""}</span>`;
+      } else if (isOnlineVerified) {
+        statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">ONLINE VERIFIED ${it.confirmedDate ? "• " + it.confirmedDate : ""}</span>`;
+      } else if (isOnlineUnconfirmed) {
+        statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">🔔 ONLINE UNCONFIRMED ${it.statusDate ? "• " + it.statusDate : ""}</span>`;
+      } else if (it.status === "partial") {
+        statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">SHORT: ${it.shortAmount}</span>`;
+      }
+
+      const controlsHtml = currentRole === "viewer" ? "" : `
+        <div class="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-800/80">
+          <button onclick="quickMarkCash('${it.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">
+            💵 Cash
+          </button>
+          <button onclick="quickMarkOnlineClaimed('${it.id}')" class="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-[11px] font-semibold">
+            📲 Online (Check)
+          </button>
+          ${isOnlineUnconfirmed ? `
+            <button onclick="quickConfirmOnline('${it.id}')" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-[11px] font-bold shadow">
+              ✅ Confirm Online OK
+            </button>
+          ` : ""}
+          <button onclick="openEntryModal('${it.id}')" class="ml-auto px-2 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px]">
+            Edit
+          </button>
+          <button onclick="quickResetPending('${it.id}')" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-400 text-[11px]">
+            Reset
+          </button>
+          <button onclick="deleteEntry('${it.id}')" class="px-2 py-1 rounded-lg bg-rose-950/60 text-rose-300 text-[11px]">
+            🗑
+          </button>
+        </div>
+      `;
+
+      return `
+        <div class="bg-slate-900 border ${isOnlineUnconfirmed ? "border-amber-500/50" : "border-slate-800"} rounded-xl p-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] text-slate-500 font-mono">#${idx + 1}</span>
+                <span class="text-sm font-bold text-white">${it.name}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-medium">${it.area || "-"}</span>
+              </div>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                ${statusBadge}
+                ${it.comment ? `<span class="text-[11px] text-slate-400">• ${it.comment}</span>` : ""}
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-sm font-extrabold text-white">Rs. ${(Number(it.amount) || 0).toLocaleString()}</div>
+            </div>
+          </div>
+          ${controlsHtml}
+        </div>
+      `;
+    }).join("");
+  }
+
+  // --- MODALS & DATA OPERATIONS ---
+  function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+
+  function openEntryModal(id = "") {
+    if (currentRole === "viewer") return;
+    const it = id ? state.items.find(x => x.id === id) : null;
+    document.getElementById("entryModalTitle").textContent = it ? "Edit Customer Entry" : "Add Customer Entry";
+    document.getElementById("editEntryId").value = it ? it.id : "";
+    document.getElementById("inpName").value = it ? it.name : "";
+    document.getElementById("inpArea").value = it ? it.area : "";
+    document.getElementById("inpAmount").value = it ? it.amount : "";
+    document.getElementById("inpStatus").value = it ? it.status : "pending";
+    document.getElementById("inpMode").value = it ? it.issueMode : "cash";
+    document.getElementById("inpStatusDate").value = (it && it.statusDate) ? it.statusDate : todayISO();
+    document.getElementById("inpShort").value = it ? (it.shortAmount || 0) : 0;
+    document.getElementById("inpOnlineConfirmed").checked = !!(it && it.onlineConfirmed);
+    document.getElementById("inpComment").value = it ? (it.comment || "") : "";
+    document.getElementById("entryModal").classList.remove("hidden");
+  }
+
+  function saveSingleEntry() {
+    const id = document.getElementById("editEntryId").value;
+    const name = document.getElementById("inpName").value.trim();
+    const area = document.getElementById("inpArea").value.trim();
+    const amount = Number(document.getElementById("inpAmount").value) || 0;
+    const status = document.getElementById("inpStatus").value;
+    const issueMode = document.getElementById("inpMode").value;
+    const statusDate = document.getElementById("inpStatusDate").value;
+    const shortAmount = Number(document.getElementById("inpShort").value) || 0;
+    const onlineConfirmed = document.getElementById("inpOnlineConfirmed").checked;
+    const comment = document.getElementById("inpComment").value.trim();
+
+    if (!name || amount <= 0) { alert("Name aur valid Amount darj karein."); return; }
+
+    if (id) {
+      const idx = state.items.findIndex(x => x.id === id);
+      if (idx !== -1) {
+        state.items[idx] = {
+          ...state.items[idx],
+          name, area, amount, status, issueMode, statusDate, shortAmount, onlineConfirmed,
+          confirmedDate: (issueMode === "online" && onlineConfirmed) ? (state.items[idx].confirmedDate || todayISO()) : "",
+          comment
+        };
+      }
+    } else {
+      state.items.push({
+        id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name, area, amount, status, issueMode, statusDate, shortAmount, onlineConfirmed,
+        confirmedDate: (issueMode === "online" && onlineConfirmed) ? todayISO() : "",
+        comment
+      });
+    }
+    closeModal("entryModal");
+    pushToCloud();
+    renderAll();
+  }
+
+  function openBulkModal() {
+    if (currentRole === "viewer") return;
+    document.getElementById("bulkSheetDate").value = state.sheetDate || todayISO();
+    document.getElementById("bulkWeekTitle").value = state.weekTitle || "";
+    document.getElementById("bulkTextarea").value = "";
+    document.getElementById("bulkModal").classList.remove("hidden");
+  }
+
+  function mergeItemsSafely(existing, incoming) {
+    const map = new Map();
+    existing.forEach(item => {
+      const key = item.id || `${item.name.toLowerCase()}|${(item.area || "").toLowerCase()}|${item.amount}`;
+      map.set(key, { ...item });
+    });
+    incoming.forEach(raw => {
+      const clean = {
+        id: raw.id || `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: String(raw.name || "").trim(),
+        area: String(raw.area || "").trim(),
+        amount: Number(raw.amount) || 0,
+        status: raw.status || "pending",
+        issueMode: raw.issueMode || "cash",
+        onlineConfirmed: !!raw.onlineConfirmed,
+        statusDate: raw.statusDate || "",
+        confirmedDate: raw.confirmedDate || "",
+        shortAmount: Number(raw.shortAmount) || 0,
+        comment: String(raw.comment || "")
+      };
+      if (!clean.name || clean.amount <= 0) return;
+      const key = raw.id || `${clean.name.toLowerCase()}|${clean.area.toLowerCase()}|${clean.amount}`;
+      const prev = map.get(key);
+      if (prev) {
+        map.set(key, {
+          ...prev,
+          ...clean,
+          status: prev.status !== "pending" ? prev.status : clean.status,
+          onlineConfirmed: prev.onlineConfirmed || clean.onlineConfirmed,
+          statusDate: prev.statusDate || clean.statusDate,
+          confirmedDate: prev.confirmedDate || clean.confirmedDate
+        });
+      } else {
+        map.set(key, clean);
+      }
+    });
+    return Array.from(map.values());
+  }
+
+  function processBulkInput(mode) {
+    const raw = document.getElementById("bulkTextarea").value.trim();
+    if (!raw) { alert("List ya JSON backup paste karein."); return; }
+
+    const chosenDate = document.getElementById("bulkSheetDate").value || todayISO();
+    const chosenTitle = document.getElementById("bulkWeekTitle").value.trim() || `Collection ${chosenDate}`;
+
+    let parsedItems = [];
+    if (raw.startsWith("{") || raw.startsWith("[")) {
+      try {
+        const obj = JSON.parse(raw);
+        parsedItems = Array.isArray(obj) ? obj : (Array.isArray(obj.items) ? obj.items : []);
+      } catch (e) {
+        alert("Invalid JSON format: " + e.message);
+        return;
+      }
+    } else {
+      raw.split(/\r?\n/).forEach(line => {
+        const parts = line.split(/\||\t| - /).map(s => s.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+          const amt = Number(String(parts[parts.length - 1]).replace(/[^\d.]/g, "")) || 0;
+          const area = parts.length >= 3 ? parts[1] : "";
+          if (parts[0] && amt > 0) {
+            parsedItems.push({ name: parts[0], area, amount: amt, status: "pending", issueMode: "cash" });
+          }
+        }
+      });
+    }
+
+    if (parsedItems.length === 0) {
+      alert("Koi valid entry parse nahi hui.");
+      return;
+    }
+
+    if (mode === "new_sheet") {
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      state.roomCode = `WK-${rand}`;
+      state.sheetDate = chosenDate;
+      state.weekTitle = chosenTitle;
+      state.items = mergeItemsSafely([], parsedItems);
+      initFirebase();
+    } else {
+      state.sheetDate = chosenDate;
+      if (chosenTitle) state.weekTitle = chosenTitle;
+      state.items = mergeItemsSafely(state.items, parsedItems);
+    }
+
+    closeModal("bulkModal");
+    pushToCloud();
+    renderAll();
+  }
+
+  function copyJsonBackup() {
+    const payload = JSON.stringify({
+      roomCode: state.roomCode,
+      weekTitle: state.weekTitle,
+      sheetDate: state.sheetDate,
+      items: state.items
+    }, null, 2);
+    navigator.clipboard.writeText(payload).then(() => {
+      alert(`Backup copied (${state.items.length} entries)!`);
+    });
+  }
+
+  function exportToExcel() {
+    if (!window.XLSX) { alert("SheetJS library not loaded."); return; }
+    const rows = state.items.map((it, i) => ({
+      "#": i + 1,
+      "Sheet Date": state.sheetDate,
+      "Customer Name": it.name,
+      "Area": it.area,
+      "Amount": Number(it.amount) || 0,
+      "Status": it.status,
+      "Mode": it.issueMode,
+      "Online Confirmed": it.issueMode === "online" ? (it.onlineConfirmed ? "YES" : "PENDING CALL") : "-",
+      "Status Date": it.statusDate || "",
+      "Confirmed Date": it.confirmedDate || "",
+      "Short Amount": Number(it.shortAmount) || 0,
+      "Comment": it.comment || ""
+    }));
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, state.sheetDate || "Entries");
+    XLSX.writeFile(wb, `${state.roomCode}_${state.sheetDate || todayISO()}.xlsx`);
+  }
+
+  function openShareModal() {
+    document.getElementById("shareRoomLabel").textContent = state.roomCode;
+    document.getElementById("shareModal").classList.remove("hidden");
+  }
+
+  function copyRoleLink(role) {
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const cfgPayload = encodePayload({
+      f: config.firebaseConfigText,
+      g: role === "admin" ? config.geminiApiKey : "",
+      ap: config.appPassword || "",
+      vp: config.viewPassword || ""
+    });
+    const url = `${base}?room=${encodeURIComponent(state.roomCode)}&date=${encodeURIComponent(state.sheetDate)}&role=${role}&cfg=${encodeURIComponent(cfgPayload)}`;
+    navigator.clipboard.writeText(url).then(() => {
+      alert(`${role.toUpperCase()} link copied!`);
+    });
+  }
+
+  function openSettingsModal() {
+    document.getElementById("cfgRoomCode").value = state.roomCode;
+    document.getElementById("cfgSheetDate").value = state.sheetDate;
+    document.getElementById("cfgAppPass").value = config.appPassword || "";
+    document.getElementById("cfgViewPass").value = config.viewPassword || "";
+    document.getElementById("cfgFirebaseText").value = config.firebaseConfigText || "";
+    document.getElementById("cfgGeminiKey").value = config.geminiApiKey || "";
+    document.getElementById("settingsModal").classList.remove("hidden");
+  }
+
+  function saveSettings() {
+    const newRoom = document.getElementById("cfgRoomCode").value.trim().toUpperCase() || DEFAULT_ROOM;
+    state.roomCode = newRoom;
+    state.sheetDate = document.getElementById("cfgSheetDate").value || todayISO();
+    config.appPassword = document.getElementById("cfgAppPass").value.trim();
+    config.viewPassword = document.getElementById("cfgViewPass").value.trim();
+    config.firebaseConfigText = document.getElementById("cfgFirebaseText").value.trim();
+    config.geminiApiKey = document.getElementById("cfgGeminiKey").value.trim();
+
+    localStorage.setItem(CFG_KEY, JSON.stringify(config));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    closeModal("settingsModal");
+    initFirebase();
+    renderAll();
+  }
+
+  function openScanModal() {
+    if (currentRole === "viewer") return;
+    document.getElementById("scanModal").classList.remove("hidden");
+  }
+
+  async function runGeminiOcr() {
+    const file = document.getElementById("ocrFileInput").files[0];
+    if (!file) { alert("Image select karein."); return; }
+    if (!config.geminiApiKey) { alert("Pehle ⚙️ Settings mein Gemini API Key daalein."); return; }
+
+    const statusEl = document.getElementById("ocrStatus");
+    statusEl.textContent = "Scanning image with Gemini...";
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const base64 = reader.result.split(",")[1];
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: 'Extract all customer collection rows as a strict JSON array: [{"name":"...","area":"...","amount":1500}]. Return ONLY JSON.' },
+                { inline_data: { mime_type: file.type || "image/jpeg", data: base64 } }
+              ]
+            }]
+          })
+        });
+        const data = await res.json();
+        const txt = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+        const cleaned = txt.replace(/```json|```/g, "").trim();
+        const arr = JSON.parse(cleaned);
+        state.items = mergeItemsSafely(state.items, arr);
+        pushToCloud();
+        renderAll();
+        closeModal("scanModal");
+      } catch (e) {
+        statusEl.textContent = "OCR Error: " + e.message;
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // BOOT
+  loadLocal();
+  applyRoleUI();
+  checkPasswordLock();
+  initFirebase();
+  renderAll();
+</script>
+</body>
+</html>
