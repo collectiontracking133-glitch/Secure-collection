@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Collection & Delivery Tracker — Secure Pro v16</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -14,9 +14,74 @@
     body { -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, sans-serif; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Explicit mobile-first responsive rules so layout stays clean on phones without relying solely on CDN utilities */
+    @media (max-width: 639px) {
+      html, body {
+        max-width: 100vw;
+        overflow-x: hidden;
+      }
+      header {
+        padding: 8px 10px !important;
+      }
+      main {
+        padding: 10px 10px 80px 10px !important;
+      }
+      #headerTitle {
+        font-size: 13px !important;
+        max-width: 155px;
+      }
+      #statusText {
+        max-width: 120px;
+        font-size: 10px !important;
+      }
+      #modeSafetyBtn,
+      header button {
+        padding-left: 7px !important;
+        padding-right: 7px !important;
+        font-size: 11px !important;
+      }
+      #adminRoomBar {
+        width: 100% !important;
+        flex: none !important;
+      }
+      #roomDropdown {
+        min-width: 0;
+        flex: 1 1 auto;
+        font-size: 11px !important;
+        padding: 6px 8px !important;
+      }
+      #sheetDatePicker {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 11px !important;
+      }
+      #editorActionBar {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      #editorActionBar button {
+        padding: 10px 8px !important;
+        font-size: 12px !important;
+      }
+      .filter-btn {
+        padding: 6px 10px !important;
+        font-size: 11px !important;
+      }
+      input, select, textarea {
+        font-size: 14px !important; /* Prevents iOS Safari auto-zoom on input focus */
+      }
+      #cardsContainer .bg-slate-900 {
+        padding: 10px !important;
+      }
+      #cardsContainer button {
+        padding: 6px 9px !important;
+        font-size: 11px !important;
+      }
+    }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen pb-24">
+<body class="bg-slate-950 text-slate-100 min-h-screen pb-24 overflow-x-hidden">
 
   <!-- PASSWORD LOCK SCREEN OVERLAY -->
   <div id="lockScreen" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
@@ -41,7 +106,7 @@
 
   <!-- TOP HEADER -->
   <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3.5 py-2.5">
-    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+    <div class="max-w-3xl mx-auto flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
       <div class="min-w-0">
         <div class="flex items-center gap-1.5">
           <h1 id="headerTitle" class="text-sm font-bold text-white truncate">Collection Tracker</h1>
@@ -80,9 +145,9 @@
 
     <!-- ROOM & DATE SWITCHER BAR -->
     <div class="max-w-3xl mx-auto mt-2.5 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
-      <div id="adminRoomBar" class="flex items-center gap-1.5 flex-1 min-w-[180px]">
+      <div id="adminRoomBar" class="flex items-center gap-1.5 w-full sm:w-auto sm:flex-1 min-w-0">
         <select id="roomDropdown" onchange="switchRoomFromDropdown(this.value)"
-          class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-amber-300 focus:outline-none focus:border-amber-500">
+          class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-amber-300 focus:outline-none focus:border-amber-500">
         </select>
         <!-- + NEW ROOM (Available to Admin AND Partner when allowed) -->
         <button id="btnNewRoom" onclick="createNewDateRoom()" title="Create New Room"
@@ -91,16 +156,16 @@
         </button>
         <!-- DELETE ROOM (Admin Only) -->
         <button id="btnDeleteRoom" onclick="deleteCurrentRoom()" title="Delete Current Room Permanently (Admin Only)"
-          class="px-2 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 text-xs font-bold whitespace-nowrap">
+          class="px-2.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 text-xs font-bold whitespace-nowrap">
           🗑
         </button>
       </div>
 
-      <div class="flex items-center gap-1.5">
+      <div class="flex items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-start">
         <input id="sheetDatePicker" type="date" onchange="changeSheetDate(this.value)"
-          class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
+          class="flex-1 sm:flex-initial bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
         <button onclick="fetchBySelectedDate()" title="Fetch Sheet by Date"
-          class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200">
+          class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 whitespace-nowrap">
           Fetch
         </button>
       </div>
@@ -111,20 +176,20 @@
 
     <!-- SAFE PREVIEW MODE NOTICE BAR -->
     <div id="previewSafetyNotice" class="bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 text-[11px] text-slate-300">
-        <span>👁️</span>
+      <div class="flex items-center gap-2 text-[11px] text-slate-300 min-w-0">
+        <span class="shrink-0">👁️</span>
         <span id="previewNoticeText"><strong>Preview Mode Active:</strong> Accidental taps disabled. Tap top-right <strong>Preview</strong> key to switch to Edit Mode.</span>
       </div>
       <button id="quickEnableEditBtn" onclick="toggleEditSafetyMode()"
-        class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-bold">
+        class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-bold whitespace-nowrap">
         🔓 Edit Mode
       </button>
     </div>
 
     <!-- ONLINE UNCONFIRMED REMINDER BANNER -->
     <div id="onlineReminderBanner" class="hidden bg-amber-950/60 border border-amber-500/40 rounded-xl p-3 flex items-center justify-between gap-2">
-      <div class="flex items-start gap-2.5">
-        <span class="text-lg leading-none mt-0.5">🔔</span>
+      <div class="flex items-start gap-2.5 min-w-0">
+        <span class="text-lg leading-none mt-0.5 shrink-0">🔔</span>
         <div>
           <p class="text-xs font-bold text-amber-300">
             Online Verification Reminder (<span id="unconfirmedOnlineCount">0</span> Pending Call/Check)
@@ -169,9 +234,9 @@
       </div>
     </section>
 
-    <!-- SEARCH & FILTER CHIPS WITH COUNTS () -->
+    <!-- SEARCH & FILTER CHIPS WITH COUNTS -->
     <section class="space-y-2">
-      <div class="flex items-center gap-2">
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
         <input id="searchInput" type="text" oninput="renderAll()" placeholder="Search customer, area, or date..."
           class="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
         <select id="areaFilter" onchange="renderAll()"
@@ -181,40 +246,40 @@
       </div>
 
       <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-        <button id="chip-all" data-filter="all" onclick="setFilter('all')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600 text-white whitespace-nowrap">
+        <button id="chip-all" data-filter="all" onclick="setFilter('all')" class="filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-600 text-white whitespace-nowrap">
           All (0)
         </button>
-        <button id="chip-pending" data-filter="pending" onclick="setFilter('pending')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 whitespace-nowrap">
+        <button id="chip-pending" data-filter="pending" onclick="setFilter('pending')" class="filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 whitespace-nowrap">
           Pending (0)
         </button>
-        <button id="chip-online_unconfirmed" data-filter="online_unconfirmed" onclick="setFilter('online_unconfirmed')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-amber-300 border border-amber-500/30 whitespace-nowrap">
+        <button id="chip-online_unconfirmed" data-filter="online_unconfirmed" onclick="setFilter('online_unconfirmed')" class="filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-amber-300 border border-amber-500/30 whitespace-nowrap">
           🔔 Online Check (0)
         </button>
-        <button id="chip-collected" data-filter="collected" onclick="setFilter('collected')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-emerald-300 border border-slate-800 whitespace-nowrap">
+        <button id="chip-collected" data-filter="collected" onclick="setFilter('collected')" class="filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-emerald-300 border border-slate-800 whitespace-nowrap">
           Done (0)
         </button>
-        <button id="chip-partial" data-filter="partial" onclick="setFilter('partial')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-rose-300 border border-slate-800 whitespace-nowrap">
+        <button id="chip-partial" data-filter="partial" onclick="setFilter('partial')" class="filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-rose-300 border border-slate-800 whitespace-nowrap">
           Short/Partial (0)
         </button>
       </div>
     </section>
 
     <!-- ACTION BAR (SHOWN ONLY WHEN IN EDIT MODE) -->
-    <section id="editorActionBar" class="hidden grid grid-cols-4 gap-2">
+    <section id="editorActionBar" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2">
       <button onclick="openBulkModal()"
-        class="bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 rounded-xl py-2 px-2 text-xs font-semibold text-emerald-300">
+        class="bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 rounded-xl py-2.5 px-2 text-xs font-semibold text-emerald-300">
         + Upload List
       </button>
       <button onclick="openScanModal()"
-        class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl py-2 px-2 text-xs font-semibold text-indigo-300">
+        class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl py-2.5 px-2 text-xs font-semibold text-indigo-300">
         📷 Scan OCR
       </button>
       <button onclick="openEntryModal()"
-        class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl py-2 px-2 text-xs font-semibold text-sky-300">
+        class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl py-2.5 px-2 text-xs font-semibold text-sky-300">
         + Single
       </button>
       <button onclick="copyJsonBackup()"
-        class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl py-2 px-2 text-xs font-semibold text-amber-300">
+        class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl py-2.5 px-2 text-xs font-semibold text-amber-300">
         📋 Backup
       </button>
     </section>
@@ -231,14 +296,14 @@
 
   <!-- MODAL: ADD / EDIT SINGLE ENTRY -->
   <div id="entryModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 max-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 id="entryModalTitle" class="text-sm font-bold text-white">Add Customer Entry</h3>
         <button onclick="closeModal('entryModal')" class="text-slate-400 text-lg px-2">✕</button>
       </div>
       <input type="hidden" id="editEntryId" />
-      <div class="grid grid-cols-2 gap-2">
-        <div class="col-span-2">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div class="sm:col-span-2">
           <label class="text-[11px] text-slate-400">Customer Name</label>
           <input id="inpName" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mt-1" />
         </div>
@@ -273,25 +338,25 @@
           <label class="text-[11px] text-slate-400">Short / Balance Amount</label>
           <input id="inpShort" type="number" value="0" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mt-1" />
         </div>
-        <div class="col-span-2 flex items-center gap-2 pt-1">
+        <div class="sm:col-span-2 flex items-center gap-2 pt-1">
           <input id="inpOnlineConfirmed" type="checkbox" class="w-4 h-4 accent-emerald-500" />
           <label for="inpOnlineConfirmed" class="text-xs text-slate-300">Online Payment Confirmed (Call/Screenshot Verified)</label>
         </div>
-        <div class="col-span-2">
+        <div class="sm:col-span-2">
           <label class="text-[11px] text-slate-400">Comment / Note</label>
           <input id="inpComment" type="text" placeholder="Optional note..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mt-1" />
         </div>
       </div>
       <div class="flex gap-2 pt-2">
-        <button onclick="saveSingleEntry()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2 rounded-xl text-xs">Save Entry</button>
-        <button onclick="closeModal('entryModal')" class="px-4 bg-slate-800 text-slate-300 py-2 rounded-xl text-xs">Cancel</button>
+        <button onclick="saveSingleEntry()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-xl text-xs">Save Entry</button>
+        <button onclick="closeModal('entryModal')" class="px-4 bg-slate-800 text-slate-300 py-2.5 rounded-xl text-xs">Cancel</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL: BULK LIST / JSON BACKUP WITH EXPLICIT "NEW ROOM vs EXISTING ROOM" DESTINATION GUARD -->
   <div id="bulkModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3 overflow-y-auto">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 my-auto">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 my-auto max-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-bold text-white">Upload Customer List / Backup</h3>
         <button onclick="closeModal('bulkModal')" class="text-slate-400 text-lg px-2">✕</button>
@@ -300,7 +365,7 @@
       <!-- MANDATORY DESTINATION CHOICE: NEW ROOM vs EXISTING ROOM -->
       <div class="bg-slate-950 border border-amber-500/40 rounded-xl p-3 space-y-2">
         <div class="text-xs font-bold text-amber-300">Step 1: Yeh list kahan upload karni hai?</div>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <label id="destCardNew" onclick="selectUploadTarget('new')"
             class="cursor-pointer rounded-xl border-2 border-emerald-500 bg-emerald-500/10 p-2.5 text-left transition">
             <div class="flex items-center gap-1.5">
@@ -328,7 +393,7 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div>
           <label class="text-[11px] text-slate-400">Sheet Date</label>
           <input id="bulkSheetDate" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white mt-1" />
@@ -354,7 +419,7 @@
 
   <!-- MODAL: GEMINI OCR SCAN -->
   <div id="scanModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 max-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-bold text-white">Scan Notepad List (Gemini OCR)</h3>
         <button onclick="closeModal('scanModal')" class="text-slate-400 text-lg px-2">✕</button>
@@ -370,7 +435,7 @@
 
   <!-- MODAL: SHARE LINKS (WITH MULTI-ROOM SELECTION & PARTNER ROOM CREATION PERMISSION) -->
   <div id="shareModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3 overflow-y-auto">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 my-auto">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 my-auto max-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-bold text-white">Share Room Links</h3>
         <button onclick="closeModal('shareModal')" class="text-slate-400 text-lg px-2">✕</button>
@@ -424,13 +489,13 @@
 
   <!-- MODAL: SETTINGS -->
   <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3 overflow-y-auto">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 my-auto">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 my-auto max-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-bold text-white">Tracker & Security Settings</h3>
         <button onclick="closeModal('settingsModal')" class="text-slate-400 text-lg px-2">✕</button>
       </div>
 
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div>
           <label class="text-[11px] text-slate-400">Active Room Code</label>
           <input id="cfgRoomCode" type="text" placeholder="WK-4225"
@@ -445,7 +510,7 @@
 
       <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-2">
         <div class="text-[11px] font-bold text-slate-300">Configurable Access Passwords (Leave blank for no lock)</div>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
             <label class="text-[10px] text-slate-400">Admin / Partner Password</label>
             <input id="cfgAppPass" type="text" placeholder="e.g. 7860"
@@ -472,10 +537,10 @@
       </div>
 
       <div class="flex gap-2 pt-1">
-        <button onclick="saveSettings()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2 rounded-xl text-xs">
+        <button onclick="saveSettings()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-xl text-xs">
           Save & Connect Live
         </button>
-        <button onclick="closeModal('settingsModal')" class="px-4 bg-slate-800 text-slate-300 py-2 rounded-xl text-xs">
+        <button onclick="closeModal('settingsModal')" class="px-4 bg-slate-800 text-slate-300 py-2.5 rounded-xl text-xs">
           Close
         </button>
       </div>
@@ -666,6 +731,7 @@
     if (allowedRooms.length > 0 && !allowedRooms.includes(state.roomCode)) {
       state.roomCode = allowedRooms[0];
     }
+
     if (!state.roomCode) state.roomCode = DEFAULT_ROOM;
     if (!state.sheetDate) state.sheetDate = todayISO();
     isEditMode = false; // Always open in Safe Preview Mode
@@ -805,7 +871,18 @@
       db = app.firestore();
 
       if (unsubscribeDoc) unsubscribeDoc();
-      logDiag("firestore.subscribe", `Listening to collectionRooms/${state.roomCode}`);
+      logDiag("firestore.subscribe", `Project: ${fbObj.projectId} | Doc: collectionRooms/${state.roomCode}`);
+
+      setTimeout(() => {
+        const b = document.getElementById("syncBadge");
+        if (b && b.textContent.includes("Connecting")) {
+          b.className = "inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-medium";
+          b.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Local / Check Rules';
+          statusText.textContent = "Firestore response slow — check Rules or Network";
+          logDiag("firestore.timeout", "No snapshot response in 6s. Check Firestore database creation, security rules, or internet/ad-blocker.");
+          renderRoomDropdown();
+        }
+      }, 6000);
 
       unsubscribeDoc = db.collection("collectionRooms").doc(state.roomCode).onSnapshot(
         doc => {
@@ -1021,8 +1098,8 @@
     document.querySelectorAll(".filter-btn").forEach(btn => {
       const active = btn.getAttribute("data-filter") === f;
       btn.className = active
-        ? "filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600 text-white whitespace-nowrap"
-        : "filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 whitespace-nowrap";
+        ? "filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-600 text-white whitespace-nowrap"
+        : "filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 whitespace-nowrap";
     });
     renderAll();
   }
@@ -1164,7 +1241,7 @@
     document.getElementById("kpiPending").textContent = s.pendingAmt.toLocaleString();
     document.getElementById("kpiShort").textContent = `${s.pendingCnt} pending • Short: ${s.shortTotal.toLocaleString()}`;
 
-    // Filter Chip Counts ()
+    // Filter Chip Counts
     document.getElementById("chip-all").textContent = `All (${s.totalCount})`;
     document.getElementById("chip-pending").textContent = `Pending (${s.pendingCnt})`;
     document.getElementById("chip-online_unconfirmed").textContent = `🔔 Online Check (${s.onlineWaitCnt})`;
@@ -1221,24 +1298,24 @@
 
       const controlsHtml = (!isEditMode || currentRole === "viewer") ? "" : `
         <div class="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-800/80">
-          <button onclick="quickMarkCash('${it.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">
+          <button onclick="quickMarkCash('${it.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">
             💵 Cash
           </button>
-          <button onclick="quickMarkOnlineClaimed('${it.id}')" class="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-[11px] font-semibold">
+          <button onclick="quickMarkOnlineClaimed('${it.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-[11px] font-semibold">
             📲 Online (Check)
           </button>
           ${isOnlineUnconfirmed ? `
-            <button onclick="quickConfirmOnline('${it.id}')" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-[11px] font-bold shadow">
+            <button onclick="quickConfirmOnline('${it.id}')" class="px-2.5 py-1.5 rounded-lg bg-sky-600 text-white text-[11px] font-bold shadow">
               ✅ Confirm Online OK
             </button>
           ` : ""}
-          <button onclick="openEntryModal('${it.id}')" class="ml-auto px-2 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px]">
+          <button onclick="openEntryModal('${it.id}')" class="ml-auto px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-[11px]">
             Edit
           </button>
-          <button onclick="quickResetPending('${it.id}')" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-400 text-[11px]">
+          <button onclick="quickResetPending('${it.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-400 text-[11px]">
             Reset
           </button>
-          <button onclick="deleteEntry('${it.id}')" class="px-2 py-1 rounded-lg bg-rose-950/60 text-rose-300 text-[11px]">
+          <button onclick="deleteEntry('${it.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-950/60 text-rose-300 text-[11px]">
             🗑
           </button>
         </div>
@@ -1246,19 +1323,19 @@
 
       return `
         <div class="bg-slate-900 border ${isOnlineUnconfirmed ? "border-amber-500/50" : "border-slate-800"} rounded-xl p-3">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="flex items-center gap-2">
+          <div class="flex items-start justify-between gap-2 min-w-0">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[11px] text-slate-500 font-mono">#${idx + 1}</span>
-                <span class="text-sm font-bold text-white">${it.name}</span>
+                <span class="text-sm font-bold text-white break-words">${it.name}</span>
                 <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-medium">${it.area || "-"}</span>
               </div>
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
                 ${statusBadge}
-                ${it.comment ? `<span class="text-[11px] text-slate-400">• ${it.comment}</span>` : ""}
+                ${it.comment ? `<span class="text-[11px] text-slate-400 break-words">• ${it.comment}</span>` : ""}
               </div>
             </div>
-            <div class="text-right">
+            <div class="text-right shrink-0 whitespace-nowrap">
               <div class="text-sm font-extrabold text-white">Rs. ${(Number(it.amount) || 0).toLocaleString()}</div>
             </div>
           </div>
@@ -1342,7 +1419,7 @@
       selectUploadTarget("existing");
     } else {
       destCardNew.classList.remove("opacity-40", "pointer-events-none");
-      selectUploadTarget("new"); // Default to New Room so existing list is never accidentally overwritten!
+      selectUploadTarget("new");
     }
     document.getElementById("bulkModal").classList.remove("hidden");
   }
@@ -1474,7 +1551,6 @@
     const s = computeSummaryStats(state.items);
     const wb = XLSX.utils.book_new();
 
-    // SHEET 1: SUMMARY & AREA BREAKDOWN
     const summaryAoA = [
       ["COLLECTION & DELIVERY ROOM SUMMARY"],
       ["Room Code", state.roomCode],
@@ -1521,7 +1597,6 @@
     wsSummary["!cols"] = [{ wch: 34 }, { wch: 16 }, { wch: 18 }, { wch: 18 }, { wch: 18 }];
     XLSX.utils.book_append_sheet(wb, wsSummary, "Summary");
 
-    // SHEET 2: ALL CUSTOMER ENTRIES + TOTALS FOOTER
     const rows = state.items.map((it, i) => ({
       "#": i + 1,
       "Sheet Date": state.sheetDate,
