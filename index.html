@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Collection & Delivery Tracker — Pro v13</title>
+  <title>Collection & Delivery Tracker — Secure Pro v16</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <!-- Firebase Compat SDKs for direct single-file browser hosting -->
+  <!-- Firebase Compat SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -43,7 +43,7 @@
   <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3.5 py-2.5">
     <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
       <div class="min-w-0">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5">
           <h1 id="headerTitle" class="text-sm font-bold text-white truncate">Collection Tracker</h1>
           <span id="roleBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-semibold uppercase">Admin</span>
         </div>
@@ -51,12 +51,19 @@
           <span id="syncBadge" class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-medium">
             <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Connecting
           </span>
-          <span id="statusText" class="text-[11px] text-slate-400 truncate">Build 13 • Date & Reminder Sync</span>
+          <span id="statusText" class="text-[11px] text-slate-400 truncate">Build 16 • Safe Preview</span>
         </div>
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <button onclick="exportToExcel()" title="Export Excel"
+        <!-- TOP KEY: PREVIEW vs EDIT SAFETY TOGGLE (Hidden for permanent View-Only links) -->
+        <button id="modeSafetyBtn" onclick="toggleEditSafetyMode()" title="Switch between Safe Preview and Edit Mode"
+          class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center gap-1 shadow-sm">
+          <span id="modeSafetyIcon">👁️</span>
+          <span id="modeSafetyText">Preview</span>
+        </button>
+
+        <button onclick="exportToExcel()" title="Export Excel with Summary & Entries"
           class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold">
           Excel
         </button>
@@ -73,18 +80,22 @@
 
     <!-- ROOM & DATE SWITCHER BAR -->
     <div class="max-w-3xl mx-auto mt-2.5 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
-      <!-- Admin Room Dropdown (shown in Admin mode, read-only chip for Partner/Viewer) -->
-      <div id="adminRoomBar" class="flex items-center gap-1.5 flex-1 min-w-[165px]">
+      <div id="adminRoomBar" class="flex items-center gap-1.5 flex-1 min-w-[180px]">
         <select id="roomDropdown" onchange="switchRoomFromDropdown(this.value)"
           class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-amber-300 focus:outline-none focus:border-amber-500">
         </select>
-        <button id="btnNewRoom" onclick="createNewDateRoom()" title="Start New Date Sheet"
+        <!-- + NEW ROOM (Available to Admin AND Partner when allowed) -->
+        <button id="btnNewRoom" onclick="createNewDateRoom()" title="Create New Room"
           class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold whitespace-nowrap">
           + New
         </button>
+        <!-- DELETE ROOM (Admin Only) -->
+        <button id="btnDeleteRoom" onclick="deleteCurrentRoom()" title="Delete Current Room Permanently (Admin Only)"
+          class="px-2 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 text-xs font-bold whitespace-nowrap">
+          🗑
+        </button>
       </div>
 
-      <!-- Date Filter / Sheet Date Picker -->
       <div class="flex items-center gap-1.5">
         <input id="sheetDatePicker" type="date" onchange="changeSheetDate(this.value)"
           class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
@@ -97,6 +108,18 @@
   </header>
 
   <main class="max-w-3xl mx-auto px-3.5 pt-3 space-y-3">
+
+    <!-- SAFE PREVIEW MODE NOTICE BAR -->
+    <div id="previewSafetyNotice" class="bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 text-[11px] text-slate-300">
+        <span>👁️</span>
+        <span id="previewNoticeText"><strong>Preview Mode Active:</strong> Accidental taps disabled. Tap top-right <strong>Preview</strong> key to switch to Edit Mode.</span>
+      </div>
+      <button id="quickEnableEditBtn" onclick="toggleEditSafetyMode()"
+        class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-bold">
+        🔓 Edit Mode
+      </button>
+    </div>
 
     <!-- ONLINE UNCONFIRMED REMINDER BANNER -->
     <div id="onlineReminderBanner" class="hidden bg-amber-950/60 border border-amber-500/40 rounded-xl p-3 flex items-center justify-between gap-2">
@@ -127,7 +150,7 @@
       <div class="bg-slate-900 border border-emerald-500/20 rounded-xl p-2.5">
         <div class="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">Cash Collected</div>
         <div id="kpiCash" class="text-base font-bold text-emerald-300 mt-0.5">0</div>
-        <div id="kpiCashCount" class="text-[10px] text-slate-400">0 done</div>
+        <div id="kpiCashCount" class="text-[10px] text-slate-400">0 cash</div>
       </div>
       <div class="bg-slate-900 border border-sky-500/20 rounded-xl p-2.5">
         <div class="text-[10px] uppercase tracking-wider text-sky-400 font-semibold">Online Confirmed</div>
@@ -137,16 +160,16 @@
       <div class="bg-slate-900 border border-amber-500/30 rounded-xl p-2.5">
         <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold">Online Unconfirmed</div>
         <div id="kpiOnlineWait" class="text-base font-bold text-amber-300 mt-0.5">0</div>
-        <div id="kpiOnlineWaitCount" class="text-[10px] text-amber-400/80">Call reminder</div>
+        <div id="kpiOnlineWaitCount" class="text-[10px] text-amber-400/80">0 unconfirmed</div>
       </div>
       <div class="col-span-2 sm:col-span-1 bg-slate-900 border border-rose-500/20 rounded-xl p-2.5">
         <div class="text-[10px] uppercase tracking-wider text-rose-400 font-semibold">Pending / Short</div>
         <div id="kpiPending" class="text-base font-bold text-rose-300 mt-0.5">0</div>
-        <div id="kpiShort" class="text-[10px] text-slate-400">Short: 0</div>
+        <div id="kpiShort" class="text-[10px] text-slate-400">0 pending • Short: 0</div>
       </div>
     </section>
 
-    <!-- SEARCH & FILTER CHIPS -->
+    <!-- SEARCH & FILTER CHIPS WITH COUNTS () -->
     <section class="space-y-2">
       <div class="flex items-center gap-2">
         <input id="searchInput" type="text" oninput="renderAll()" placeholder="Search customer, area, or date..."
@@ -158,19 +181,29 @@
       </div>
 
       <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-        <button data-filter="all" onclick="setFilter('all')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600 text-white">All</button>
-        <button data-filter="pending" onclick="setFilter('pending')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800">Pending</button>
-        <button data-filter="online_unconfirmed" onclick="setFilter('online_unconfirmed')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-amber-300 border border-amber-500/30">🔔 Online Check</button>
-        <button data-filter="collected" onclick="setFilter('collected')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-emerald-300 border border-slate-800">Done</button>
-        <button data-filter="partial" onclick="setFilter('partial')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-rose-300 border border-slate-800">Short/Partial</button>
+        <button id="chip-all" data-filter="all" onclick="setFilter('all')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600 text-white whitespace-nowrap">
+          All (0)
+        </button>
+        <button id="chip-pending" data-filter="pending" onclick="setFilter('pending')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 whitespace-nowrap">
+          Pending (0)
+        </button>
+        <button id="chip-online_unconfirmed" data-filter="online_unconfirmed" onclick="setFilter('online_unconfirmed')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-amber-300 border border-amber-500/30 whitespace-nowrap">
+          🔔 Online Check (0)
+        </button>
+        <button id="chip-collected" data-filter="collected" onclick="setFilter('collected')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-emerald-300 border border-slate-800 whitespace-nowrap">
+          Done (0)
+        </button>
+        <button id="chip-partial" data-filter="partial" onclick="setFilter('partial')" class="filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-rose-300 border border-slate-800 whitespace-nowrap">
+          Short/Partial (0)
+        </button>
       </div>
     </section>
 
-    <!-- ACTION BAR (HIDDEN IN VIEW-ONLY MODE) -->
-    <section id="editorActionBar" class="grid grid-cols-4 gap-2">
+    <!-- ACTION BAR (SHOWN ONLY WHEN IN EDIT MODE) -->
+    <section id="editorActionBar" class="hidden grid grid-cols-4 gap-2">
       <button onclick="openBulkModal()"
-        class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl py-2 px-2 text-xs font-semibold text-emerald-300">
-        + List / Backup
+        class="bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 rounded-xl py-2 px-2 text-xs font-semibold text-emerald-300">
+        + Upload List
       </button>
       <button onclick="openScanModal()"
         class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl py-2 px-2 text-xs font-semibold text-indigo-300">
@@ -256,36 +289,66 @@
     </div>
   </div>
 
-  <!-- MODAL: BULK LIST / JSON BACKUP MERGE -->
-  <div id="bulkModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+  <!-- MODAL: BULK LIST / JSON BACKUP WITH EXPLICIT "NEW ROOM vs EXISTING ROOM" DESTINATION GUARD -->
+  <div id="bulkModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3 overflow-y-auto">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 my-auto">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-white">Load List or Restore/Merge Backup</h3>
+        <h3 class="text-sm font-bold text-white">Upload Customer List / Backup</h3>
         <button onclick="closeModal('bulkModal')" class="text-slate-400 text-lg px-2">✕</button>
       </div>
+
+      <!-- MANDATORY DESTINATION CHOICE: NEW ROOM vs EXISTING ROOM -->
+      <div class="bg-slate-950 border border-amber-500/40 rounded-xl p-3 space-y-2">
+        <div class="text-xs font-bold text-amber-300">Step 1: Yeh list kahan upload karni hai?</div>
+        <div class="grid grid-cols-2 gap-2">
+          <label id="destCardNew" onclick="selectUploadTarget('new')"
+            class="cursor-pointer rounded-xl border-2 border-emerald-500 bg-emerald-500/10 p-2.5 text-left transition">
+            <div class="flex items-center gap-1.5">
+              <input type="radio" name="uploadDest" id="radioDestNew" value="new" checked class="accent-emerald-500" />
+              <span class="text-xs font-bold text-emerald-300">✨ New Room</span>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-1">Alag naya room code banega (Purana data bilkul safe rahega).</p>
+          </label>
+
+          <label id="destCardExisting" onclick="selectUploadTarget('existing')"
+            class="cursor-pointer rounded-xl border border-slate-700 bg-slate-900 p-2.5 text-left transition">
+            <div class="flex items-center gap-1.5">
+              <input type="radio" name="uploadDest" id="radioDestExisting" value="existing" class="accent-amber-500" />
+              <span class="text-xs font-bold text-amber-300">📂 Existing Room</span>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-1">Maujooda room (<span id="existingTargetLabel" class="font-bold text-white"></span>) mein merge karein.</p>
+          </label>
+        </div>
+
+        <!-- NEW ROOM CODE INPUT (Shown when New Room is selected) -->
+        <div id="newRoomCodeBox" class="pt-1">
+          <label class="text-[10px] text-slate-400">New Room Code (Auto-generated or custom):</label>
+          <input id="bulkNewRoomCode" type="text" placeholder="WK-5510"
+            class="w-full bg-slate-900 border border-emerald-500/40 rounded-lg px-2.5 py-1.5 text-xs font-bold text-emerald-300 uppercase mt-0.5" />
+        </div>
+      </div>
+
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label class="text-[11px] text-slate-400">Sheet Date</label>
           <input id="bulkSheetDate" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white mt-1" />
         </div>
         <div>
-          <label class="text-[11px] text-slate-400">Room / Sheet Title</label>
-          <input id="bulkWeekTitle" type="text" placeholder="e.g. Dec 06 Collection" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white mt-1" />
+          <label class="text-[11px] text-slate-400">Sheet Title</label>
+          <input id="bulkWeekTitle" type="text" placeholder="e.g. Dec 08 Collection" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white mt-1" />
         </div>
       </div>
-      <p class="text-[11px] text-slate-400">
-        Paste text lines (<code>Name | Area | Amount</code>) OR paste JSON Backup. Duplicate entries merge safely without losing existing progress.
-      </p>
-      <textarea id="bulkTextarea" rows="6" placeholder="Saira Iqbal | 11-F | 900&#10;Saleha Arif | 11-F | 4450&#10;OR paste JSON backup..."
-        class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"></textarea>
-      <div class="grid grid-cols-2 gap-2">
-        <button onclick="processBulkInput('merge')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2 rounded-xl text-xs">
-          Merge / Add to Current
-        </button>
-        <button onclick="processBulkInput('new_sheet')" class="bg-amber-600 hover:bg-amber-500 text-white font-semibold py-2 rounded-xl text-xs">
-          Start New Date Sheet
-        </button>
+
+      <div>
+        <label class="text-[11px] text-slate-400">Step 2: Paste List (<code>Name | Area | Amount</code>) ya JSON Backup:</label>
+        <textarea id="bulkTextarea" rows="5" placeholder="Saira Iqbal | 11-F | 900&#10;Saleha Arif | 11-F | 4450&#10;OR paste JSON backup..."
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-white font-mono mt-1 focus:outline-none focus:border-emerald-500"></textarea>
       </div>
+
+      <button onclick="submitBulkUpload()"
+        class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs shadow">
+        Confirm & Save List
+      </button>
     </div>
   </div>
 
@@ -305,45 +368,61 @@
     </div>
   </div>
 
-  <!-- MODAL: SHARE LINKS (PARTNER EDIT vs VIEW-ONLY vs ADMIN) -->
-  <div id="shareModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+  <!-- MODAL: SHARE LINKS (WITH MULTI-ROOM SELECTION & PARTNER ROOM CREATION PERMISSION) -->
+  <div id="shareModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3 overflow-y-auto">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 my-auto">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-white">Share Room Links (<span id="shareRoomLabel"></span>)</h3>
+        <h3 class="text-sm font-bold text-white">Share Room Links</h3>
         <button onclick="closeModal('shareModal')" class="text-slate-400 text-lg px-2">✕</button>
       </div>
-      <p class="text-[11px] text-slate-400">
-        Har link mein Firebase config aur active Room Code embedded hai. Password protection automatically apply hogi agar configured hai.
-      </p>
+
+      <!-- SELECT WHICH ROOMS TO ALLOW IN SHARED DROPDOWN -->
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-amber-300">1. Select Rooms for Recipient Dropdown:</span>
+          <button onclick="toggleSelectAllShareRooms()" class="text-[11px] text-sky-400 underline">Select All</button>
+        </div>
+        <div id="shareRoomsChecklist" class="max-h-32 overflow-y-auto space-y-1.5 pt-1"></div>
+      </div>
+
+      <!-- PARTNER PERMISSION TOGGLE -->
+      <div class="bg-slate-950 border border-emerald-500/30 rounded-xl p-2.5 flex items-center justify-between gap-2">
+        <label for="chkPartnerCanCreate" class="text-xs text-slate-200 cursor-pointer">
+          <span class="font-bold text-emerald-300">Allow Partner to Add New Rooms:</span>
+          <span class="block text-[10px] text-slate-400">Partner apni nayi list upload karne ke liye + New Room bana sakega.</span>
+        </label>
+        <input id="chkPartnerCanCreate" type="checkbox" checked class="w-4 h-4 accent-emerald-500 shrink-0" />
+      </div>
+
       <div class="space-y-2">
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-emerald-400">1. Partner Link (Can Update Status)</span>
+            <span class="text-xs font-bold text-emerald-400">Partner Link (Edit + Add New Room)</span>
             <button onclick="copyRoleLink('partner')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Copy Link</button>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1">Partner entries update kar sakta hai, lekin admin room dropdown ya settings change nahi kar sakta.</p>
+          <p class="text-[11px] text-slate-400 mt-1">Partner selected rooms dekh/update kar sakega aur nayi list ke liye New Room add kar sakega (Delete Room locked rahega).</p>
         </div>
 
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-sky-400">2. View-Only Link (Just Visible)</span>
+            <span class="text-xs font-bold text-sky-400">View-Only Preview Link (Selected Rooms)</span>
             <button onclick="copyRoleLink('viewer')" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-semibold">Copy Link</button>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1">Sirf dekhne aur Excel export ke liye—koi edit, delete, ya add nahi ho sakta.</p>
+          <p class="text-[11px] text-slate-400 mt-1">Sirf selected rooms dekhne aur Excel (Summary + Entries) export karne ke liye.</p>
         </div>
 
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-amber-400">3. Admin Link (Full Control + All Rooms)</span>
+            <span class="text-xs font-bold text-amber-400">Admin Link (Full Control + Delete Room)</span>
             <button onclick="copyRoleLink('admin')" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-xs font-semibold">Copy Link</button>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1">Aapke apne phone/browser ke liye jis mein saare rooms ka dropdown aata hai.</p>
+          <p class="text-[11px] text-slate-400 mt-1">Aapke apne phone/browser ke liye jis mein saare rooms, settings aur Delete Room button milta hai.</p>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: SETTINGS (FIREBASE, ROOMS, PASSWORDS, GEMINI KEY) -->
+  <!-- MODAL: SETTINGS -->
   <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-3 overflow-y-auto">
     <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 my-auto">
       <div class="flex items-center justify-between">
@@ -354,7 +433,7 @@
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label class="text-[11px] text-slate-400">Active Room Code</label>
-          <input id="cfgRoomCode" type="text" placeholder="WK-4990"
+          <input id="cfgRoomCode" type="text" placeholder="WK-4225"
             class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-bold uppercase mt-1" />
         </div>
         <div>
@@ -364,7 +443,6 @@
         </div>
       </div>
 
-      <!-- Configurable Passwords -->
       <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-2">
         <div class="text-[11px] font-bold text-slate-300">Configurable Access Passwords (Leave blank for no lock)</div>
         <div class="grid grid-cols-2 gap-2">
@@ -405,9 +483,9 @@
   </div>
 
 <script>
-  const STORAGE_KEY = "tracker_v13_state";
-  const CFG_KEY = "tracker_v13_config";
-  const DEFAULT_ROOM = "WK-4990";
+  const STORAGE_KEY = "tracker_v16_state";
+  const CFG_KEY = "tracker_v16_config";
+  const DEFAULT_ROOM = "WK-4225";
 
   const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -426,11 +504,14 @@
     viewPassword: ""
   };
 
-  let currentRole = "admin"; // "admin" | "partner" | "viewer"
+  let currentRole = "admin";       // "admin" | "partner" | "viewer"
+  let allowedRooms = [];           // Rooms visible in partner/viewer dropdown
+  let partnerCanCreateRoom = true; // Whether partner can create new rooms
+  let isEditMode = false;          // Always starts in Safe Preview Mode
   let currentFilter = "all";
   let db = null;
   let unsubscribeDoc = null;
-  let allRoomsIndex = []; // [{roomCode, weekTitle, sheetDate, count, total}]
+  let allRoomsIndex = [];
 
   function logDiag(tag, msg) {
     const el = document.getElementById("diagLogs");
@@ -447,21 +528,121 @@
     return JSON.parse(decodeURIComponent(escape(atob(str))));
   }
 
+  // DEEP NORMALIZER FOR BUILD 12 / 13 / 14 / 15 LEGACY ITEMS
+  function normalizeItem(raw, idx = 0) {
+    if (!raw || typeof raw !== "object") {
+      return {
+        id: `c_empty_${idx}`, name: "Unknown", area: "", amount: 0,
+        status: "pending", issueMode: "cash", onlineConfirmed: false,
+        statusDate: "", confirmedDate: "", shortAmount: 0, comment: ""
+      };
+    }
+
+    const stRaw = String(
+      raw.status ?? raw.paymentStatus ?? raw.state ?? raw.deliveryStatus ?? ""
+    ).toLowerCase().trim();
+
+    const modeRaw = String(
+      raw.issueMode ?? raw.paymentMode ?? raw.mode ?? raw.method ?? raw.payMode ?? raw.type ?? ""
+    ).toLowerCase().trim();
+
+    const shortAmt = Number(raw.shortAmount ?? raw.short ?? raw.balance ?? raw.remaining ?? 0) || 0;
+    const boolPaid = raw.collected === true || raw.paid === true || raw.done === true || raw.isDone === true || raw.isCollected === true;
+    const boolOnline = raw.isOnline === true || raw.online === true;
+
+    let normStatus = "pending";
+    if (
+      boolPaid ||
+      ["collected", "done", "paid", "received", "complete", "completed", "ok", "cash", "online", "verified"].includes(stRaw)
+    ) {
+      normStatus = "collected";
+    } else if (
+      ["partial", "short", "half"].includes(stRaw) ||
+      (shortAmt > 0 && stRaw !== "pending" && stRaw !== "")
+    ) {
+      normStatus = "partial";
+    }
+
+    let normMode = "cash";
+    if (
+      boolOnline ||
+      modeRaw.includes("online") ||
+      modeRaw.includes("bank") ||
+      modeRaw.includes("raast") ||
+      modeRaw.includes("jazz") ||
+      modeRaw.includes("easy") ||
+      modeRaw.includes("transfer") ||
+      stRaw === "online"
+    ) {
+      normMode = "online";
+    }
+
+    let onlineConfirmed = false;
+    if (normMode === "online" && normStatus === "collected") {
+      if (typeof raw.onlineConfirmed === "boolean") {
+        onlineConfirmed = raw.onlineConfirmed;
+      } else {
+        onlineConfirmed = true;
+      }
+    }
+
+    return {
+      id: raw.id || `c_leg_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+      name: String(raw.name || raw.customerName || raw.customer || "Unknown").trim(),
+      area: String(raw.area || raw.block || raw.sector || "").trim(),
+      amount: Number(raw.amount ?? raw.total ?? raw.bill ?? 0) || 0,
+      status: normStatus,
+      issueMode: normMode,
+      onlineConfirmed,
+      statusDate: raw.statusDate || raw.collectedDate || raw.paidDate || raw.date || "",
+      confirmedDate: raw.confirmedDate || (onlineConfirmed ? (raw.statusDate || raw.collectedDate || "") : ""),
+      shortAmount: shortAmt,
+      comment: String(raw.comment || raw.note || raw.remarks || "").trim()
+    };
+  }
+
   function loadLocal() {
+    const legacyCfgKeys = ["tracker_v15_config", "tracker_v14_config", "tracker_v13_config", "collection_tracker_config"];
+    const legacyStateKeys = ["tracker_v15_state", "tracker_v14_state", "tracker_v13_state", "collection_tracker_state", "trackerState", "wk_tracker_state"];
+
     try {
-      const savedCfg = localStorage.getItem(CFG_KEY);
+      let savedCfg = localStorage.getItem(CFG_KEY);
+      if (!savedCfg) {
+        for (const k of legacyCfgKeys) {
+          if (localStorage.getItem(k)) { savedCfg = localStorage.getItem(k); break; }
+        }
+      }
       if (savedCfg) config = { ...config, ...JSON.parse(savedCfg) };
-      const savedState = localStorage.getItem(STORAGE_KEY);
-      if (savedState) state = { ...state, ...JSON.parse(savedState) };
+
+      let savedState = localStorage.getItem(STORAGE_KEY);
+      if (!savedState) {
+        for (const k of legacyStateKeys) {
+          if (localStorage.getItem(k)) { savedState = localStorage.getItem(k); break; }
+        }
+      }
+      if (savedState) {
+        const parsed = JSON.parse(savedState);
+        state = {
+          ...state,
+          ...parsed,
+          items: Array.isArray(parsed.items) ? parsed.items.map((x, i) => normalizeItem(x, i)) : []
+        };
+      }
     } catch (e) {
       logDiag("loadLocal.err", e.message);
     }
 
-    // Parse URL parameters (?room=WK-4990&role=viewer&cfg=...)
     const params = new URLSearchParams(window.location.search);
     if (params.get("role")) currentRole = params.get("role");
     if (params.get("room")) state.roomCode = params.get("room").toUpperCase();
     if (params.get("date")) state.sheetDate = params.get("date");
+
+    if (params.get("rooms")) {
+      allowedRooms = params.get("rooms").split(",").map(r => r.trim().toUpperCase()).filter(Boolean);
+    }
+    if (params.get("pcreate") !== null) {
+      partnerCanCreateRoom = params.get("pcreate") === "1";
+    }
 
     if (params.get("cfg")) {
       try {
@@ -470,38 +651,96 @@
         if (sharedCfg.g) config.geminiApiKey = sharedCfg.g;
         if (sharedCfg.ap !== undefined) config.appPassword = sharedCfg.ap;
         if (sharedCfg.vp !== undefined) config.viewPassword = sharedCfg.vp;
+        if (Array.isArray(sharedCfg.rooms) && sharedCfg.rooms.length > 0) {
+          allowedRooms = sharedCfg.rooms.map(r => String(r).toUpperCase());
+        }
+        if (typeof sharedCfg.pcreate === "boolean") {
+          partnerCanCreateRoom = sharedCfg.pcreate;
+        }
         localStorage.setItem(CFG_KEY, JSON.stringify(config));
       } catch (e) {
         logDiag("urlCfg.err", e.message);
       }
     }
 
+    if (allowedRooms.length > 0 && !allowedRooms.includes(state.roomCode)) {
+      state.roomCode = allowedRooms[0];
+    }
     if (!state.roomCode) state.roomCode = DEFAULT_ROOM;
     if (!state.sheetDate) state.sheetDate = todayISO();
+    isEditMode = false; // Always open in Safe Preview Mode
   }
 
-  function applyRoleUI() {
+  function toggleEditSafetyMode() {
+    if (currentRole === "viewer") return;
+    isEditMode = !isEditMode;
+    applyRoleAndSafetyUI();
+    renderAll();
+  }
+
+  function applyRoleAndSafetyUI() {
     const roleBadge = document.getElementById("roleBadge");
-    const adminRoomBar = document.getElementById("adminRoomBar");
     const editorActionBar = document.getElementById("editorActionBar");
     const btnSettings = document.getElementById("btnSettings");
     const btnShareMenu = document.getElementById("btnShareMenu");
+    const btnNewRoom = document.getElementById("btnNewRoom");
+    const btnDeleteRoom = document.getElementById("btnDeleteRoom");
+    const modeSafetyBtn = document.getElementById("modeSafetyBtn");
+    const modeSafetyIcon = document.getElementById("modeSafetyIcon");
+    const modeSafetyText = document.getElementById("modeSafetyText");
+    const previewNotice = document.getElementById("previewSafetyNotice");
+    const previewNoticeText = document.getElementById("previewNoticeText");
+    const quickEnableEditBtn = document.getElementById("quickEnableEditBtn");
 
     roleBadge.textContent = currentRole.toUpperCase();
 
     if (currentRole === "viewer") {
+      isEditMode = false;
       roleBadge.className = "text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 font-semibold uppercase";
+      modeSafetyBtn.classList.add("hidden");
       editorActionBar.classList.add("hidden");
       btnSettings.classList.add("hidden");
       btnShareMenu.classList.add("hidden");
-      adminRoomBar.innerHTML = `<span class="text-xs font-bold text-amber-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg">Room: ${state.roomCode}</span>`;
-    } else if (currentRole === "partner") {
+      btnNewRoom.classList.add("hidden");
+      btnDeleteRoom.classList.add("hidden");
+      quickEnableEditBtn.classList.add("hidden");
+      previewNotice.classList.remove("hidden");
+      previewNoticeText.innerHTML = "<strong>View-Only Preview:</strong> Select any shared room from dropdown above to inspect or download Excel.";
+      return;
+    }
+
+    if (currentRole === "partner") {
       roleBadge.className = "text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-semibold uppercase";
       btnSettings.classList.add("hidden");
       btnShareMenu.classList.add("hidden");
-      adminRoomBar.innerHTML = `<span class="text-xs font-bold text-amber-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg">Room: ${state.roomCode}</span>`;
+      btnDeleteRoom.classList.add("hidden"); // Delete room is strictly Admin-only!
+      if (partnerCanCreateRoom) {
+        btnNewRoom.classList.remove("hidden");
+      } else {
+        btnNewRoom.classList.add("hidden");
+      }
     } else {
       roleBadge.className = "text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-semibold uppercase";
+      btnSettings.classList.remove("hidden");
+      btnShareMenu.classList.remove("hidden");
+      btnNewRoom.classList.remove("hidden");
+      btnDeleteRoom.classList.remove("hidden");
+    }
+
+    modeSafetyBtn.classList.remove("hidden");
+    if (isEditMode) {
+      modeSafetyBtn.className = "px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white border border-emerald-400 text-xs font-bold flex items-center gap-1 shadow";
+      modeSafetyIcon.textContent = "✏️";
+      modeSafetyText.textContent = "Edit ON";
+      editorActionBar.classList.remove("hidden");
+      previewNotice.classList.add("hidden");
+    } else {
+      modeSafetyBtn.className = "px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center gap-1";
+      modeSafetyIcon.textContent = "👁️";
+      modeSafetyText.textContent = "Preview";
+      editorActionBar.classList.add("hidden");
+      previewNotice.classList.remove("hidden");
+      previewNoticeText.innerHTML = "<strong>Preview Mode Active:</strong> Accidental taps disabled. Tap top-right <strong>Preview</strong> key to switch to Edit Mode.";
     }
   }
 
@@ -555,6 +794,7 @@
       badge.className = "inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30 font-medium";
       badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>Offline';
       statusText.textContent = "Tap ⚙️ to add Firebase Config";
+      renderRoomDropdown();
       return;
     }
 
@@ -576,19 +816,20 @@
           if (doc.exists) {
             const remote = doc.data();
             if (remote && Array.isArray(remote.items)) {
-              if ((remote.updatedAt || 0) >= (state.updatedAt || 0)) {
-                state.items = remote.items;
+              if (state.updatedAt === 0 || (remote.updatedAt || 0) >= (state.updatedAt || 0)) {
+                state.items = remote.items.map((x, i) => normalizeItem(x, i));
                 state.weekTitle = remote.weekTitle || state.weekTitle;
                 state.sheetDate = remote.sheetDate || state.sheetDate;
                 state.updatedAt = remote.updatedAt || Date.now();
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                logDiag("firestore.loaded", `Loaded ${state.items.length} items from ${state.roomCode}`);
                 renderAll();
               }
             }
-          } else if (state.items.length > 0 && currentRole !== "viewer") {
+          } else if (state.items.length > 0 && currentRole !== "viewer" && isEditMode) {
             pushToCloud();
           }
-          if (currentRole === "admin") loadAllRoomsDropdown();
+          loadAllRoomsDropdown();
         },
         err => {
           logDiag("firestore.err", err.message);
@@ -603,7 +844,7 @@
   }
 
   function pushToCloud() {
-    if (currentRole === "viewer") return;
+    if (currentRole === "viewer" || !isEditMode) return;
     state.updatedAt = Date.now();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     if (!db) return;
@@ -616,54 +857,68 @@
       items: state.items
     }, { merge: true }).then(() => {
       logDiag("firestore.push", `Saved ${state.items.length} items to ${state.roomCode}`);
-      if (currentRole === "admin") loadAllRoomsDropdown();
+      loadAllRoomsDropdown();
     }).catch(e => logDiag("firestore.pushErr", e.message));
   }
 
   async function loadAllRoomsDropdown() {
-    if (!db || currentRole !== "admin") return;
+    if (!db) {
+      renderRoomDropdown();
+      return;
+    }
     try {
       const snap = await db.collection("collectionRooms").get();
       allRoomsIndex = [];
       snap.forEach(d => {
+        const roomId = d.id.toUpperCase();
+        if (currentRole !== "admin" && allowedRooms.length > 0 && !allowedRooms.includes(roomId)) {
+          return;
+        }
         const data = d.data() || {};
         const items = Array.isArray(data.items) ? data.items : [];
-        const total = items.reduce((s, x) => s + (Number(x.amount) || 0), 0);
         allRoomsIndex.push({
-          roomCode: d.id,
-          weekTitle: data.weekTitle || d.id,
+          roomCode: roomId,
+          weekTitle: data.weekTitle || roomId,
           sheetDate: data.sheetDate || "",
-          count: items.length,
-          total
+          count: items.length
         });
       });
       allRoomsIndex.sort((a, b) => (b.sheetDate || "").localeCompare(a.sheetDate || ""));
       renderRoomDropdown();
     } catch (e) {
       logDiag("roomsList.err", e.message);
+      renderRoomDropdown();
     }
   }
 
   function renderRoomDropdown() {
     const sel = document.getElementById("roomDropdown");
     if (!sel) return;
-    const existsInList = allRoomsIndex.some(r => r.roomCode === state.roomCode);
-    const list = existsInList ? allRoomsIndex : [
-      { roomCode: state.roomCode, weekTitle: state.weekTitle, sheetDate: state.sheetDate, count: state.items.length, total: 0 },
-      ...allRoomsIndex
-    ];
+
+    let list = [...allRoomsIndex];
+    if (list.length === 0 && allowedRooms.length > 0) {
+      list = allowedRooms.map(rc => ({ roomCode: rc, weekTitle: rc, sheetDate: "", count: rc === state.roomCode ? state.items.length : "?" }));
+    }
+    if (!list.some(r => r.roomCode === state.roomCode)) {
+      list.unshift({ roomCode: state.roomCode, weekTitle: state.weekTitle, sheetDate: state.sheetDate, count: state.items.length });
+    }
 
     sel.innerHTML = list.map(r => {
       const dLabel = r.sheetDate ? `[${r.sheetDate}] ` : "";
+      const cLabel = r.count !== undefined && r.count !== "?" ? ` (${r.count})` : "";
       return `<option value="${r.roomCode}" ${r.roomCode === state.roomCode ? "selected" : ""}>
-        ${dLabel}${r.roomCode} (${r.count})
+        ${dLabel}${r.roomCode}${cLabel}
       </option>`;
     }).join("");
   }
 
   function switchRoomFromDropdown(newRoom) {
-    if (!newRoom || newRoom === state.roomCode) return;
-    state.roomCode = newRoom;
+    if (!newRoom) return;
+    const code = newRoom.toUpperCase();
+    if (currentRole !== "admin" && allowedRooms.length > 0 && !allowedRooms.includes(code)) return;
+    if (code === state.roomCode) return;
+
+    state.roomCode = code;
     state.items = [];
     state.updatedAt = 0;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -671,18 +926,68 @@
     renderAll();
   }
 
+  // ADMIN ONLY: DELETE CURRENT ROOM
+  async function deleteCurrentRoom() {
+    if (currentRole !== "admin") return;
+    const targetRoom = state.roomCode;
+    const count = state.items.length;
+    const msg = `Kya aap waqai room "${targetRoom}" (${count} entries) ko Firestore se PERMANENTLY delete karna chahte hain?\n\nYeh data wapas nahi aa sakega!`;
+    if (!confirm(msg)) return;
+
+    try {
+      if (db) {
+        await db.collection("collectionRooms").doc(targetRoom).delete();
+        logDiag("firestore.deleteRoom", `Deleted room ${targetRoom}`);
+      }
+      allRoomsIndex = allRoomsIndex.filter(r => r.roomCode !== targetRoom);
+      if (allRoomsIndex.length > 0) {
+        state.roomCode = allRoomsIndex[0].roomCode;
+        state.items = [];
+        state.updatedAt = 0;
+      } else {
+        state.roomCode = DEFAULT_ROOM;
+        state.sheetDate = todayISO();
+        state.weekTitle = "Weekly Collection";
+        state.items = [];
+        state.updatedAt = 0;
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      initFirebase();
+      renderAll();
+      alert(`Room "${targetRoom}" permanently delete ho gaya hai.`);
+    } catch (e) {
+      logDiag("deleteRoom.err", e.message);
+      alert("Room delete karne mein error aaya: " + e.message);
+    }
+  }
+
+  // CREATE NEW ROOM (FOR ADMIN AND PARTNER)
   function createNewDateRoom() {
+    if (currentRole === "viewer") return;
+    if (currentRole === "partner" && !partnerCanCreateRoom) return;
+
     const d = document.getElementById("sheetDatePicker").value || todayISO();
     const rand = Math.floor(1000 + Math.random() * 9000);
     const suggested = `WK-${rand}`;
-    const code = prompt(`New Room Code for date ${d}:`, suggested);
+    const code = prompt(`Naya Room Code darj karein (Date: ${d}):`, suggested);
     if (!code) return;
 
-    state.roomCode = code.trim().toUpperCase();
+    const cleanCode = code.trim().toUpperCase();
+    if (allRoomsIndex.some(r => r.roomCode === cleanCode)) {
+      alert(`Room "${cleanCode}" pehle se maujood hai! Ghalti se overwrite bachane ke liye koi alag Room Code rakhein.`);
+      return;
+    }
+
+    isEditMode = true;
+    applyRoleAndSafetyUI();
+    state.roomCode = cleanCode;
     state.sheetDate = d;
     state.weekTitle = `Collection ${d}`;
     state.items = [];
     state.updatedAt = Date.now();
+    if (allowedRooms.length > 0 && !allowedRooms.includes(cleanCode)) {
+      allowedRooms.push(cleanCode);
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     initFirebase();
     pushToCloud();
@@ -692,7 +997,7 @@
   function changeSheetDate(val) {
     if (!val) return;
     state.sheetDate = val;
-    if (currentRole !== "viewer") pushToCloud();
+    if (currentRole !== "viewer" && isEditMode) pushToCloud();
     renderAll();
   }
 
@@ -700,14 +1005,13 @@
     const targetDate = document.getElementById("sheetDatePicker").value;
     if (!targetDate) return;
 
-    if (currentRole === "admin" && allRoomsIndex.length > 0) {
+    if (allRoomsIndex.length > 0) {
       const match = allRoomsIndex.find(r => r.sheetDate === targetDate);
       if (match) {
         switchRoomFromDropdown(match.roomCode);
         return;
       }
     }
-    // Filter entries within current sheet by statusDate or sheetDate
     state.sheetDate = targetDate;
     renderAll();
   }
@@ -717,14 +1021,14 @@
     document.querySelectorAll(".filter-btn").forEach(btn => {
       const active = btn.getAttribute("data-filter") === f;
       btn.className = active
-        ? "filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600 text-white"
-        : "filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800";
+        ? "filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600 text-white whitespace-nowrap"
+        : "filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 whitespace-nowrap";
     });
     renderAll();
   }
 
   function quickMarkCash(id) {
-    if (currentRole === "viewer") return;
+    if (!isEditMode || currentRole === "viewer") return;
     const it = state.items.find(x => x.id === id);
     if (!it) return;
     it.status = "collected";
@@ -737,12 +1041,12 @@
   }
 
   function quickMarkOnlineClaimed(id) {
-    if (currentRole === "viewer") return;
+    if (!isEditMode || currentRole === "viewer") return;
     const it = state.items.find(x => x.id === id);
     if (!it) return;
     it.status = "collected";
     it.issueMode = "online";
-    it.onlineConfirmed = false; // Triggers reminder until confirmed via call!
+    it.onlineConfirmed = false;
     it.statusDate = todayISO();
     it.shortAmount = 0;
     pushToCloud();
@@ -750,7 +1054,7 @@
   }
 
   function quickConfirmOnline(id) {
-    if (currentRole === "viewer") return;
+    if (!isEditMode || currentRole === "viewer") return;
     const it = state.items.find(x => x.id === id);
     if (!it) return;
     it.status = "collected";
@@ -762,7 +1066,7 @@
   }
 
   function quickResetPending(id) {
-    if (currentRole === "viewer") return;
+    if (!isEditMode || currentRole === "viewer") return;
     const it = state.items.find(x => x.id === id);
     if (!it) return;
     it.status = "pending";
@@ -774,31 +1078,20 @@
   }
 
   function deleteEntry(id) {
-    if (currentRole === "viewer") return;
+    if (!isEditMode || currentRole === "viewer") return;
     if (!confirm("Delete this customer entry?")) return;
     state.items = state.items.filter(x => x.id !== id);
     pushToCloud();
     renderAll();
   }
 
-  function renderAll() {
-    document.getElementById("headerTitle").textContent = `${state.weekTitle} (${state.roomCode})`;
-    document.getElementById("sheetDatePicker").value = state.sheetDate || todayISO();
-
-    // Update area dropdown
-    const areaSel = document.getElementById("areaFilter");
-    const prevArea = areaSel.value;
-    const areas = [...new Set(state.items.map(x => (x.area || "").trim()).filter(Boolean))].sort();
-    areaSel.innerHTML = `<option value="ALL">All Areas (${areas.length})</option>` +
-      areas.map(a => `<option value="${a}" ${a === prevArea ? "selected" : ""}>${a}</option>`).join("");
-
-    // Calculate KPIs
+  function computeSummaryStats(itemsList) {
     let totalAmt = 0, cashAmt = 0, cashCnt = 0;
     let onlineOkAmt = 0, onlineOkCnt = 0;
     let onlineWaitAmt = 0, onlineWaitCnt = 0;
-    let pendingAmt = 0, shortTotal = 0;
+    let pendingAmt = 0, pendingCnt = 0, shortTotal = 0, partialCnt = 0;
 
-    state.items.forEach(it => {
+    itemsList.forEach(it => {
       const amt = Number(it.amount) || 0;
       const sh = Number(it.shortAmount) || 0;
       totalAmt += amt;
@@ -818,37 +1111,74 @@
           cashCnt++;
         }
       } else if (it.status === "partial") {
+        partialCnt++;
         const paid = Math.max(0, amt - sh);
         if (it.issueMode === "online" && !it.onlineConfirmed) onlineWaitAmt += paid;
         else if (it.issueMode === "online") onlineOkAmt += paid;
         else cashAmt += paid;
         pendingAmt += sh;
       } else {
+        pendingCnt++;
         pendingAmt += amt;
       }
     });
 
-    document.getElementById("kpiTotal").textContent = totalAmt.toLocaleString();
-    document.getElementById("kpiCount").textContent = `${state.items.length} entries`;
-    document.getElementById("kpiCash").textContent = cashAmt.toLocaleString();
-    document.getElementById("kpiCashCount").textContent = `${cashCnt} cash`;
-    document.getElementById("kpiOnlineOk").textContent = onlineOkAmt.toLocaleString();
-    document.getElementById("kpiOnlineOkCount").textContent = `${onlineOkCnt} verified`;
-    document.getElementById("kpiOnlineWait").textContent = onlineWaitAmt.toLocaleString();
-    document.getElementById("kpiOnlineWaitCount").textContent = `${onlineWaitCnt} unconfirmed`;
-    document.getElementById("kpiPending").textContent = pendingAmt.toLocaleString();
-    document.getElementById("kpiShort").textContent = `Short: ${shortTotal.toLocaleString()}`;
+    return {
+      totalCount: itemsList.length,
+      totalAmt,
+      cashAmt,
+      cashCnt,
+      onlineOkAmt,
+      onlineOkCnt,
+      onlineWaitAmt,
+      onlineWaitCnt,
+      totalDoneCnt: cashCnt + onlineOkCnt,
+      totalCollectedAmt: cashAmt + onlineOkAmt + onlineWaitAmt,
+      pendingAmt,
+      pendingCnt,
+      shortTotal,
+      partialCnt
+    };
+  }
 
-    // Online Unconfirmed Reminder Banner
+  function renderAll() {
+    document.getElementById("headerTitle").textContent = `${state.weekTitle} (${state.roomCode})`;
+    document.getElementById("sheetDatePicker").value = state.sheetDate || todayISO();
+
+    const areaSel = document.getElementById("areaFilter");
+    const prevArea = areaSel.value;
+    const areas = [...new Set(state.items.map(x => (x.area || "").trim()).filter(Boolean))].sort();
+    areaSel.innerHTML = `<option value="ALL">All Areas (${areas.length})</option>` +
+      areas.map(a => `<option value="${a}" ${a === prevArea ? "selected" : ""}>${a}</option>`).join("");
+
+    const s = computeSummaryStats(state.items);
+
+    document.getElementById("kpiTotal").textContent = s.totalAmt.toLocaleString();
+    document.getElementById("kpiCount").textContent = `${s.totalCount} entries`;
+    document.getElementById("kpiCash").textContent = s.cashAmt.toLocaleString();
+    document.getElementById("kpiCashCount").textContent = `${s.cashCnt} cash`;
+    document.getElementById("kpiOnlineOk").textContent = s.onlineOkAmt.toLocaleString();
+    document.getElementById("kpiOnlineOkCount").textContent = `${s.onlineOkCnt} verified`;
+    document.getElementById("kpiOnlineWait").textContent = s.onlineWaitAmt.toLocaleString();
+    document.getElementById("kpiOnlineWaitCount").textContent = `${s.onlineWaitCnt} unconfirmed`;
+    document.getElementById("kpiPending").textContent = s.pendingAmt.toLocaleString();
+    document.getElementById("kpiShort").textContent = `${s.pendingCnt} pending • Short: ${s.shortTotal.toLocaleString()}`;
+
+    // Filter Chip Counts ()
+    document.getElementById("chip-all").textContent = `All (${s.totalCount})`;
+    document.getElementById("chip-pending").textContent = `Pending (${s.pendingCnt})`;
+    document.getElementById("chip-online_unconfirmed").textContent = `🔔 Online Check (${s.onlineWaitCnt})`;
+    document.getElementById("chip-collected").textContent = `Done (${s.totalDoneCnt})`;
+    document.getElementById("chip-partial").textContent = `Short/Partial (${s.partialCnt})`;
+
     const banner = document.getElementById("onlineReminderBanner");
-    if (onlineWaitCnt > 0) {
+    if (s.onlineWaitCnt > 0) {
       banner.classList.remove("hidden");
-      document.getElementById("unconfirmedOnlineCount").textContent = onlineWaitCnt;
+      document.getElementById("unconfirmedOnlineCount").textContent = s.onlineWaitCnt;
     } else {
       banner.classList.add("hidden");
     }
 
-    // Filter list
     const q = (document.getElementById("searchInput").value || "").toLowerCase().trim();
     const areaVal = areaSel.value;
 
@@ -889,7 +1219,7 @@
         statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">SHORT: ${it.shortAmount}</span>`;
       }
 
-      const controlsHtml = currentRole === "viewer" ? "" : `
+      const controlsHtml = (!isEditMode || currentRole === "viewer") ? "" : `
         <div class="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-800/80">
           <button onclick="quickMarkCash('${it.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">
             💵 Cash
@@ -938,11 +1268,10 @@
     }).join("");
   }
 
-  // --- MODALS & DATA OPERATIONS ---
   function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
 
   function openEntryModal(id = "") {
-    if (currentRole === "viewer") return;
+    if (!isEditMode || currentRole === "viewer") return;
     const it = id ? state.items.find(x => x.id === id) : null;
     document.getElementById("entryModalTitle").textContent = it ? "Edit Customer Entry" : "Add Customer Entry";
     document.getElementById("editEntryId").value = it ? it.id : "";
@@ -959,6 +1288,7 @@
   }
 
   function saveSingleEntry() {
+    if (!isEditMode || currentRole === "viewer") return;
     const id = document.getElementById("editEntryId").value;
     const name = document.getElementById("inpName").value.trim();
     const area = document.getElementById("inpArea").value.trim();
@@ -995,34 +1325,53 @@
     renderAll();
   }
 
+  // UPLOAD LIST MODAL WITH EXPLICIT NEW vs EXISTING GUARD
   function openBulkModal() {
-    if (currentRole === "viewer") return;
+    if (!isEditMode || currentRole === "viewer") return;
+    const canCreate = currentRole === "admin" || partnerCanCreateRoom;
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    document.getElementById("bulkNewRoomCode").value = `WK-${rand}`;
+    document.getElementById("existingTargetLabel").textContent = `${state.roomCode} (${state.items.length})`;
     document.getElementById("bulkSheetDate").value = state.sheetDate || todayISO();
-    document.getElementById("bulkWeekTitle").value = state.weekTitle || "";
+    document.getElementById("bulkWeekTitle").value = "";
     document.getElementById("bulkTextarea").value = "";
+
+    const destCardNew = document.getElementById("destCardNew");
+    if (!canCreate) {
+      destCardNew.classList.add("opacity-40", "pointer-events-none");
+      selectUploadTarget("existing");
+    } else {
+      destCardNew.classList.remove("opacity-40", "pointer-events-none");
+      selectUploadTarget("new"); // Default to New Room so existing list is never accidentally overwritten!
+    }
     document.getElementById("bulkModal").classList.remove("hidden");
+  }
+
+  function selectUploadTarget(target) {
+    const isNew = target === "new";
+    document.getElementById("radioDestNew").checked = isNew;
+    document.getElementById("radioDestExisting").checked = !isNew;
+
+    document.getElementById("destCardNew").className = isNew
+      ? "cursor-pointer rounded-xl border-2 border-emerald-500 bg-emerald-500/10 p-2.5 text-left transition"
+      : "cursor-pointer rounded-xl border border-slate-700 bg-slate-900 p-2.5 text-left transition";
+
+    document.getElementById("destCardExisting").className = !isNew
+      ? "cursor-pointer rounded-xl border-2 border-amber-500 bg-amber-500/10 p-2.5 text-left transition"
+      : "cursor-pointer rounded-xl border border-slate-700 bg-slate-900 p-2.5 text-left transition";
+
+    document.getElementById("newRoomCodeBox").style.display = isNew ? "block" : "none";
   }
 
   function mergeItemsSafely(existing, incoming) {
     const map = new Map();
-    existing.forEach(item => {
-      const key = item.id || `${item.name.toLowerCase()}|${(item.area || "").toLowerCase()}|${item.amount}`;
-      map.set(key, { ...item });
+    existing.forEach((item, i) => {
+      const norm = normalizeItem(item, i);
+      const key = norm.id || `${norm.name.toLowerCase()}|${norm.area.toLowerCase()}|${norm.amount}`;
+      map.set(key, norm);
     });
-    incoming.forEach(raw => {
-      const clean = {
-        id: raw.id || `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name: String(raw.name || "").trim(),
-        area: String(raw.area || "").trim(),
-        amount: Number(raw.amount) || 0,
-        status: raw.status || "pending",
-        issueMode: raw.issueMode || "cash",
-        onlineConfirmed: !!raw.onlineConfirmed,
-        statusDate: raw.statusDate || "",
-        confirmedDate: raw.confirmedDate || "",
-        shortAmount: Number(raw.shortAmount) || 0,
-        comment: String(raw.comment || "")
-      };
+    incoming.forEach((raw, i) => {
+      const clean = normalizeItem(raw, i);
       if (!clean.name || clean.amount <= 0) return;
       const key = raw.id || `${clean.name.toLowerCase()}|${clean.area.toLowerCase()}|${clean.amount}`;
       const prev = map.get(key);
@@ -1042,10 +1391,11 @@
     return Array.from(map.values());
   }
 
-  function processBulkInput(mode) {
+  function submitBulkUpload() {
     const raw = document.getElementById("bulkTextarea").value.trim();
     if (!raw) { alert("List ya JSON backup paste karein."); return; }
 
+    const isNew = document.getElementById("radioDestNew").checked;
     const chosenDate = document.getElementById("bulkSheetDate").value || todayISO();
     const chosenTitle = document.getElementById("bulkWeekTitle").value.trim() || `Collection ${chosenDate}`;
 
@@ -1076,16 +1426,27 @@
       return;
     }
 
-    if (mode === "new_sheet") {
-      const rand = Math.floor(1000 + Math.random() * 9000);
-      state.roomCode = `WK-${rand}`;
+    if (isNew) {
+      const newCode = (document.getElementById("bulkNewRoomCode").value || "").trim().toUpperCase() || `WK-${Math.floor(1000 + Math.random() * 9000)}`;
+      if (allRoomsIndex.some(r => r.roomCode === newCode)) {
+        alert(`Room "${newCode}" pehle se maujood hai! Ghalti se overwrite bachane ke liye alag Room Code likhein ya "Existing Room" select karein.`);
+        return;
+      }
+      state.roomCode = newCode;
       state.sheetDate = chosenDate;
       state.weekTitle = chosenTitle;
       state.items = mergeItemsSafely([], parsedItems);
+      if (allowedRooms.length > 0 && !allowedRooms.includes(newCode)) {
+        allowedRooms.push(newCode);
+      }
       initFirebase();
     } else {
+      if (state.items.length > 0) {
+        const ok = confirm(`Kya aap waqai existing room "${state.roomCode}" (${state.items.length} entries) mein yeh ${parsedItems.length} entries merge karna chahte hain?`);
+        if (!ok) return;
+      }
       state.sheetDate = chosenDate;
-      if (chosenTitle) state.weekTitle = chosenTitle;
+      if (document.getElementById("bulkWeekTitle").value.trim()) state.weekTitle = chosenTitle;
       state.items = mergeItemsSafely(state.items, parsedItems);
     }
 
@@ -1106,44 +1467,152 @@
     });
   }
 
+  // EXCEL EXPORT WITH COMPLETE SUMMARY SHEET + AREA SUMMARY + DETAILED ENTRIES SHEET
   function exportToExcel() {
     if (!window.XLSX) { alert("SheetJS library not loaded."); return; }
+
+    const s = computeSummaryStats(state.items);
+    const wb = XLSX.utils.book_new();
+
+    // SHEET 1: SUMMARY & AREA BREAKDOWN
+    const summaryAoA = [
+      ["COLLECTION & DELIVERY ROOM SUMMARY"],
+      ["Room Code", state.roomCode],
+      ["Sheet Title", state.weekTitle || "Weekly Collection"],
+      ["Sheet Date", state.sheetDate || todayISO()],
+      ["Exported On", new Date().toLocaleString()],
+      [],
+      ["METRIC", "ENTRIES COUNT", "AMOUNT (PKR)"],
+      ["Total List Amount", s.totalCount, s.totalAmt],
+      ["Cash Collected (Done)", s.cashCnt, s.cashAmt],
+      ["Online Confirmed (Verified)", s.onlineOkCnt, s.onlineOkAmt],
+      ["Online Unconfirmed (Pending Call)", s.onlineWaitCnt, s.onlineWaitAmt],
+      ["Total Collected (Cash + All Online)", s.cashCnt + s.onlineOkCnt + s.onlineWaitCnt, s.totalCollectedAmt],
+      ["Pending / Uncollected", s.pendingCnt, s.pendingAmt],
+      ["Short / Balance Total", s.partialCnt, s.shortTotal],
+      [],
+      ["AREA-WISE BREAKDOWN", "TOTAL ENTRIES", "TOTAL AMOUNT", "COLLECTED", "PENDING / SHORT"]
+    ];
+
+    const areaMap = {};
+    state.items.forEach(it => {
+      const a = (it.area || "Unspecified").trim();
+      if (!areaMap[a]) areaMap[a] = { count: 0, total: 0, collected: 0, pending: 0 };
+      const amt = Number(it.amount) || 0;
+      const sh = Number(it.shortAmount) || 0;
+      areaMap[a].count++;
+      areaMap[a].total += amt;
+      if (it.status === "collected") {
+        areaMap[a].collected += amt;
+      } else if (it.status === "partial") {
+        areaMap[a].collected += Math.max(0, amt - sh);
+        areaMap[a].pending += sh;
+      } else {
+        areaMap[a].pending += amt;
+      }
+    });
+
+    Object.keys(areaMap).sort().forEach(a => {
+      const row = areaMap[a];
+      summaryAoA.push([a, row.count, row.total, row.collected, row.pending]);
+    });
+
+    const wsSummary = XLSX.utils.aoa_to_sheet(summaryAoA);
+    wsSummary["!cols"] = [{ wch: 34 }, { wch: 16 }, { wch: 18 }, { wch: 18 }, { wch: 18 }];
+    XLSX.utils.book_append_sheet(wb, wsSummary, "Summary");
+
+    // SHEET 2: ALL CUSTOMER ENTRIES + TOTALS FOOTER
     const rows = state.items.map((it, i) => ({
       "#": i + 1,
       "Sheet Date": state.sheetDate,
       "Customer Name": it.name,
       "Area": it.area,
       "Amount": Number(it.amount) || 0,
-      "Status": it.status,
-      "Mode": it.issueMode,
-      "Online Confirmed": it.issueMode === "online" ? (it.onlineConfirmed ? "YES" : "PENDING CALL") : "-",
+      "Status": it.status.toUpperCase(),
+      "Payment Mode": it.issueMode.toUpperCase(),
+      "Online Verification": it.issueMode === "online" ? (it.onlineConfirmed ? "VERIFIED" : "PENDING CALL") : "-",
       "Status Date": it.statusDate || "",
       "Confirmed Date": it.confirmedDate || "",
       "Short Amount": Number(it.shortAmount) || 0,
       "Comment": it.comment || ""
     }));
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(rows);
-    XLSX.utils.book_append_sheet(wb, ws, state.sheetDate || "Entries");
-    XLSX.writeFile(wb, `${state.roomCode}_${state.sheetDate || todayISO()}.xlsx`);
+
+    rows.push({
+      "#": "",
+      "Sheet Date": "TOTAL",
+      "Customer Name": `${s.totalCount} Customers`,
+      "Area": "",
+      "Amount": s.totalAmt,
+      "Status": `Done: ${s.totalDoneCnt} | Pending: ${s.pendingCnt}`,
+      "Payment Mode": `Cash: ${s.cashAmt} | Online: ${s.onlineOkAmt + s.onlineWaitAmt}`,
+      "Online Verification": `Verified: ${s.onlineOkAmt} | Check: ${s.onlineWaitAmt}`,
+      "Status Date": "",
+      "Confirmed Date": "",
+      "Short Amount": s.shortTotal,
+      "Comment": `Pending Amt: ${s.pendingAmt}`
+    });
+
+    const wsEntries = XLSX.utils.json_to_sheet(rows);
+    wsEntries["!cols"] = [
+      { wch: 5 }, { wch: 13 }, { wch: 24 }, { wch: 12 }, { wch: 12 },
+      { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 13 }, { wch: 14 },
+      { wch: 13 }, { wch: 26 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsEntries, "Customer Entries");
+
+    XLSX.writeFile(wb, `${state.roomCode}_${state.sheetDate || todayISO()}_Summary.xlsx`);
   }
 
   function openShareModal() {
-    document.getElementById("shareRoomLabel").textContent = state.roomCode;
+    const checklist = document.getElementById("shareRoomsChecklist");
+    const list = allRoomsIndex.length > 0
+      ? allRoomsIndex
+      : [{ roomCode: state.roomCode, sheetDate: state.sheetDate, count: state.items.length }];
+
+    checklist.innerHTML = list.map(r => {
+      const checked = r.roomCode === state.roomCode ? "checked" : "";
+      const dLabel = r.sheetDate ? `[${r.sheetDate}] ` : "";
+      return `
+        <label class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs cursor-pointer">
+          <span class="flex items-center gap-2">
+            <input type="checkbox" class="share-room-chk accent-amber-500 w-3.5 h-3.5" value="${r.roomCode}" ${checked} />
+            <span class="font-semibold text-slate-200">${dLabel}${r.roomCode}</span>
+          </span>
+          <span class="text-[10px] text-slate-400">${r.count} entries</span>
+        </label>
+      `;
+    }).join("");
+
     document.getElementById("shareModal").classList.remove("hidden");
   }
 
+  function toggleSelectAllShareRooms() {
+    const boxes = Array.from(document.querySelectorAll(".share-room-chk"));
+    const allChecked = boxes.every(b => b.checked);
+    boxes.forEach(b => b.checked = !allChecked);
+  }
+
   function copyRoleLink(role) {
+    const selectedRooms = Array.from(document.querySelectorAll(".share-room-chk:checked")).map(b => b.value);
+    if (selectedRooms.length === 0) selectedRooms.push(state.roomCode);
+    const defaultRoom = selectedRooms.includes(state.roomCode) ? state.roomCode : selectedRooms[0];
+    const pCreate = document.getElementById("chkPartnerCanCreate").checked;
+
     const base = `${window.location.origin}${window.location.pathname}`;
     const cfgPayload = encodePayload({
       f: config.firebaseConfigText,
       g: role === "admin" ? config.geminiApiKey : "",
       ap: config.appPassword || "",
-      vp: config.viewPassword || ""
+      vp: config.viewPassword || "",
+      rooms: role === "admin" ? [] : selectedRooms,
+      pcreate: role === "partner" ? pCreate : false
     });
-    const url = `${base}?room=${encodeURIComponent(state.roomCode)}&date=${encodeURIComponent(state.sheetDate)}&role=${role}&cfg=${encodeURIComponent(cfgPayload)}`;
+    const roomsParam = role === "admin" ? "" : `&rooms=${encodeURIComponent(selectedRooms.join(","))}`;
+    const pCreateParam = role === "partner" ? `&pcreate=${pCreate ? "1" : "0"}` : "";
+    const url = `${base}?room=${encodeURIComponent(defaultRoom)}&date=${encodeURIComponent(state.sheetDate)}&role=${role}${roomsParam}${pCreateParam}&cfg=${encodeURIComponent(cfgPayload)}`;
+
     navigator.clipboard.writeText(url).then(() => {
-      alert(`${role.toUpperCase()} link copied!`);
+      alert(`${role.toUpperCase()} link copied (${selectedRooms.length} room(s))!`);
     });
   }
 
@@ -1159,12 +1628,18 @@
 
   function saveSettings() {
     const newRoom = document.getElementById("cfgRoomCode").value.trim().toUpperCase() || DEFAULT_ROOM;
+    const roomChanged = newRoom !== state.roomCode;
     state.roomCode = newRoom;
     state.sheetDate = document.getElementById("cfgSheetDate").value || todayISO();
     config.appPassword = document.getElementById("cfgAppPass").value.trim();
     config.viewPassword = document.getElementById("cfgViewPass").value.trim();
     config.firebaseConfigText = document.getElementById("cfgFirebaseText").value.trim();
     config.geminiApiKey = document.getElementById("cfgGeminiKey").value.trim();
+
+    if (roomChanged) {
+      state.items = [];
+      state.updatedAt = 0;
+    }
 
     localStorage.setItem(CFG_KEY, JSON.stringify(config));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1174,7 +1649,7 @@
   }
 
   function openScanModal() {
-    if (currentRole === "viewer") return;
+    if (!isEditMode || currentRole === "viewer") return;
     document.getElementById("scanModal").classList.remove("hidden");
   }
 
@@ -1219,7 +1694,7 @@
 
   // BOOT
   loadLocal();
-  applyRoleUI();
+  applyRoleAndSafetyUI();
   checkPasswordLock();
   initFirebase();
   renderAll();
